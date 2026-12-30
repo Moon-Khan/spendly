@@ -12,7 +12,15 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.uimanager.ViewManager
+import com.spendly.db.AlertResult
+import com.spendly.db.Expense
+import com.spendly.db.SpendlyDao
 import com.spendly.db.SpendlyDb
+import com.spendly.db.Status
+import com.spendly.reason.CategoryMatcher
+import com.spendly.summary.Line
+import com.spendly.summary.MonthSummary
+import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -66,11 +74,10 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
 
   /** Alerts received in the last 30 days, each with the expense it saved (if any). */
   @ReactMethod
-  fun getDebugAlerts(promise: Promise) = SpendlyDb.io.execute {
-    try {
-      val arr = JSONArray()
-      SpendlyDb.get(ctx).dao().recentAlerts().forEach { a ->
-        arr.put(
+  fun getDebugAlerts(promise: Promise) = db(promise) { dao ->
+    JSONArray().apply {
+      dao.recentAlerts().forEach { a ->
+        put(
           JSONObject()
             .put("id", a.id)
             .put("packageName", a.appPackage)
@@ -84,16 +91,117 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
             .put("category", a.category ?: JSONObject.NULL),
         )
       }
-      promise.resolve(arr.toString())
-    } catch (e: Exception) {
-      promise.reject("db", e)
-    }
+    }.toString()
   }
 
   @ReactMethod
-  fun clearDebugAlerts(promise: Promise) = SpendlyDb.io.execute {
-    SpendlyDb.get(ctx).dao().deleteAllAlerts()
-    promise.resolve(true)
+  fun clearDebugAlerts(promise: Promise) = db(promise) { it.deleteAllAlerts(); true }
+
+  /** One month (1-12, local time): the summary and its expenses. */
+  @ReactMethod
+  fun getMonth(year: Int, month: Int, promise: Promise) = db(promise) { dao ->
+    val start = Calendar.getInstance().apply { clear(); set(year, month - 1, 1) }
+    val end = (start.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+    val expenses = dao.expensesBetween(start.timeInMillis, end.timeInMillis)
+    val names = dao.categories().associate { it.id to it.name }
+    val sum = MonthSummary.summarize(expenses, names)
+    fun lines(l: List<Line>) = JSONArray().apply {
+      l.forEach { put(JSONObject().put("name", it.name).put("paisa", it.paisa).put("count", it.count)) }
+    }
+    JSONObject()
+      .put("totalPaisa", sum.totalPaisa)
+      .put("count", sum.count)
+      .put("unlabelled", sum.unlabelled)
+      .put("byCategory", lines(sum.byCategory))
+      .put("byPayee", lines(sum.byPayee))
+      .put("byBank", lines(sum.byBank))
+      .put(
+        "expenses",
+        JSONArray().apply {
+          expenses.forEach { e ->
+            put(
+              JSONObject()
+                .put("id", e.id)
+                .put("amountPaisa", e.amountPaisa)
+                .put("mySharePaisa", e.mySharePaisa)
+                .put("payee", e.payee)
+                .put("bank", e.bank)
+                .put("paidAt", e.paidAt)
+                .put("reason", e.reason ?: JSONObject.NULL)
+                .put("categoryId", e.categoryId ?: JSONObject.NULL)
+                .put("category", e.categoryId?.let { names[it] } ?: JSONObject.NULL)
+                .put("status", e.status),
+            )
+          }
+        },
+      )
+      .toString()
+  }
+
+  /** Sets an expense's reason from the app. Its category always comes from the reason (no match: Other). */
+  @ReactMethod
+  fun labelExpense(id: Double, reason: String, promise: Promise) = db(promise) { dao ->
+    val text = reason.trim()
+    if (text.isEmpty()) {
+      dao.setLabel(id.toLong(), null, null, Status.NEEDS_REASON)
+    } else {
+      val cat = CategoryMatcher.match(text, dao.categories().map { it.toDef() })
+      dao.setLabel(id.toLong(), text, cat.id, Status.COMPLETE)
+    }
+    true
+  }
+
+  /** Alerts from chosen apps that mention money but could not be read. */
+  @ReactMethod
+  fun getReview(promise: Promise) = db(promise) { dao ->
+    JSONArray().apply {
+      dao.needsReview().forEach { a ->
+        put(
+          JSONObject().put("id", a.id).put("app", appLabel(a.appPackage)).put("text", a.text).put("receivedAt", a.receivedAt),
+        )
+      }
+    }.toString()
+  }
+
+  @ReactMethod
+  fun dismissAlert(id: Double, promise: Promise) = db(promise) { dao ->
+    dao.setAlertResult(id.toLong(), AlertResult.DISMISSED, null)
+    true
+  }
+
+  /** Saves a needs-review alert as an expense with the amount and payee the user read from it. */
+  @ReactMethod
+  fun addFromAlert(id: Double, amountPaisa: Double, payee: String, promise: Promise) = db(promise) { dao ->
+    val a = dao.alert(id.toLong()) ?: error("alert not found")
+    require(amountPaisa > 0 && payee.isNotBlank()) { "amount and payee are needed" }
+    val expenseId = dao.insertExpense(
+      Expense(
+        amountPaisa = amountPaisa.toLong(),
+        mySharePaisa = amountPaisa.toLong(),
+        payee = payee.trim(),
+        bank = appLabel(a.appPackage),
+        paidAt = a.receivedAt,
+        reference = null,
+      ),
+    )
+    dao.setAlertResult(a.id, AlertResult.SAVED, expenseId)
+    true
+  }
+
+  private fun appLabel(pkg: String): String =
+    try {
+      ctx.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() }
+    } catch (e: PackageManager.NameNotFoundException) {
+      pkg
+    }
+
+  /** Runs on the database thread and settles the promise either way. */
+  private fun db(promise: Promise, work: (SpendlyDao) -> Any) = SpendlyDb.io.execute {
+    try {
+      promise.resolve(work(SpendlyDb.get(ctx).dao()))
+    } catch (e: Exception) {
+      promise.reject("db", e.message, e)
+    }
   }
 }
 

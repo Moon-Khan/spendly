@@ -97,7 +97,7 @@ object Prompter {
     SpendlyDb.io.execute {
       val dao = SpendlyDb.get(app).dao()
       val cat = CategoryMatcher.match(reason, dao.categories().map { it.toDef() })
-      dao.setReason(expenseId, reason.trim(), cat.id, Status.COMPLETE)
+      dao.setLabel(expenseId, reason.trim(), cat.id, Status.COMPLETE)
       onSaved(cat.name)
     }
   }

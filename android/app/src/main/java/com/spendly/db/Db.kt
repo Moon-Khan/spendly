@@ -28,6 +28,8 @@ object AlertResult {
   const val SAME_REFERENCE = "same_reference"
   const val NEEDS_REVIEW = "needs_review"
   const val IGNORED = "ignored"
+  /** A needs-review alert the user said is not a payment. */
+  const val DISMISSED = "dismissed"
 }
 
 @Entity(tableName = "expenses")
@@ -125,11 +127,23 @@ interface SpendlyDao {
   @Query("UPDATE expenses SET promptAt = NULL WHERE id = :id")
   fun clearPrompt(id: Long)
 
-  @Query("UPDATE expenses SET reason = :reason, categoryId = :categoryId, status = :status, promptAt = NULL WHERE id = :id")
-  fun setReason(id: Long, reason: String, categoryId: Long, status: String)
-
   @Query("SELECT * FROM categories ORDER BY id")
   fun categories(): List<Category>
+
+  @Query("SELECT * FROM expenses WHERE paidAt >= :from AND paidAt < :to ORDER BY paidAt DESC")
+  fun expensesBetween(from: Long, to: Long): List<Expense>
+
+  @Query("UPDATE expenses SET reason = :reason, categoryId = :categoryId, status = :status, promptAt = NULL WHERE id = :id")
+  fun setLabel(id: Long, reason: String?, categoryId: Long?, status: String)
+
+  @Query("SELECT * FROM alerts WHERE result = 'needs_review' ORDER BY receivedAt DESC")
+  fun needsReview(): List<Alert>
+
+  @Query("SELECT * FROM alerts WHERE id = :id")
+  fun alert(id: Long): Alert?
+
+  @Query("UPDATE alerts SET result = :result, expenseId = :expenseId WHERE id = :id")
+  fun setAlertResult(id: Long, result: String, expenseId: Long?)
 }
 
 @Database(entities = [Expense::class, Alert::class, Category::class], version = 2, exportSchema = false)
