@@ -35,4 +35,29 @@ class CategoryMatcherTest {
   @Test fun exactBeatsClose() = assertEquals("Food", cat("raashan nahi, pizza")) // exact "pizza" beats close "raashan"
 
   @Test fun noMatchIsOther() = assertEquals("Other", cat("kuch bhi"))
+
+  private fun learned(reason: String, chosen: String): List<CategoryDef> {
+    val id = cats.first { it.name == chosen }.id
+    val changed = CategoryMatcher.learn(reason, id, cats).associateBy { it.id }
+    return cats.map { changed[it.id] ?: it }
+  }
+
+  @Test
+  fun learnsANewReason() {
+    val after = learned("school ki fees", "Family")
+    assertEquals("Family", CategoryMatcher.match("school fees", after).name)
+    assertEquals("Family", CategoryMatcher.match("fees", after).name)
+    assertEquals(false, "ki" in after.first { it.name == "Family" }.keywords) // filler not learned
+  }
+
+  @Test
+  fun correctionMovesAWordBetweenCategories() {
+    val after = learned("ammi ki dawai", "Family")
+    assertEquals("Family", CategoryMatcher.match("ammi ki dawai", after).name)
+    assertEquals(false, "dawai" in after.first { it.name == "Health" }.keywords)
+  }
+
+  @Test
+  fun agreeingWithTheMatchLearnsNothing() =
+    assertEquals(emptyList<CategoryDef>(), CategoryMatcher.learn("ghar ka rashan", 1, cats))
 }

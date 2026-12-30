@@ -64,6 +64,32 @@ object CategoryMatcher {
       ?: categories.first { it.name == OTHER }
   }
 
+  /** Filler words that say nothing about the category. */
+  private val stopWords = setOf(
+    "ka", "ki", "ke", "ko", "se", "ne", "liye", "lie", "liya", "wala", "wali", "wale", "aur", "bhi", "hai", "tha",
+    "thi", "diye", "diya", "dia", "do", "de", "kar", "mera", "meri", "mere", "apna", "apni", "apne", "ye", "wo",
+    "for", "the", "and", "of", "to", "a", "an", "in", "on", "my", "with", "from", "is", "was",
+    "کا", "کی", "کے", "کو", "سے", "نے", "لیے", "لئے", "اور", "بھی", "ہے", "میرا", "میری", "میرے",
+  )
+
+  /**
+   * Learns from a correction: when the user puts a reason in a different category than the
+   * matcher chose, that reason's words become keywords of the chosen category and stop being
+   * keywords elsewhere, so the same reason lands there next time. Returns only changed categories.
+   */
+  fun learn(reason: String, chosenId: Long, categories: List<CategoryDef>): List<CategoryDef> {
+    if (match(reason, categories).id == chosenId) return emptyList()
+    val words = reason.lowercase().split(split)
+      .filter { it.length >= 3 && it !in stopWords && it.none(Char::isDigit) }
+      .toSet()
+    if (words.isEmpty()) return emptyList()
+    return categories.mapNotNull { c ->
+      val kept = c.keywords.filter { it.lowercase() !in words }
+      val updated = if (c.id == chosenId) kept + words.filter { w -> kept.none { it.lowercase() == w } } else kept
+      if (updated == c.keywords) null else c.copy(keywords = updated)
+    }
+  }
+
   /**
    * Same word with a small spelling slip. Both words need 5+ letters after collapsing doubled
    * letters, so short words and names ("bill"/"billi", "khan"/"khana") never match loosely.
