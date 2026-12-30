@@ -71,7 +71,8 @@ export default function ExpensesScreen({
             )}
             <Text style={e.reason || e.category ? s.dark : s.bad}>
               {e.reason || e.category
-                ? `${e.reason ? `“${e.reason}” → ` : ''}${
+                ? // ‎ keeps the line left-to-right when the reason is in Urdu script
+                  `‎${e.reason ? `“${e.reason}”‎ → ` : ''}${
                     e.category ?? 'No category'
                   }`
                 : 'No reason — tap to add'}
