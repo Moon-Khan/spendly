@@ -20,7 +20,26 @@ const {Spendly} = NativeModules;
 type App = {packageName: string; label: string};
 type OwnAccount = {label: string; digits: string};
 type Settings = {bankPackages: string[]; nameSpellings: string[]; ownAccounts: OwnAccount[]};
-type Alert = {key: string; packageName: string; title: string; text: string; receivedAt: number};
+type Alert = {
+  id: number;
+  packageName: string;
+  text: string;
+  receivedAt: number;
+  result: 'saved' | 'same_reference' | 'needs_review' | 'ignored';
+  amountPaisa: number | null;
+  payee: string | null;
+  bank: string | null;
+};
+
+const RESULT_LABEL: Record<Alert['result'], string> = {
+  saved: 'Saved as expense',
+  same_reference: 'Same payment already saved',
+  needs_review: 'Needs review — could not read',
+  ignored: 'Ignored — not a payment',
+};
+
+const rupees = (paisa: number) =>
+  'Rs. ' + (paisa / 100).toLocaleString('en-PK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
 const lines = (s: string) => s.split('\n').map(l => l.trim()).filter(Boolean);
 
@@ -162,7 +181,7 @@ function DebugList() {
       </View>
       <FlatList
         data={alerts}
-        keyExtractor={(a, i) => a.key + i}
+        keyExtractor={a => String(a.id)}
         contentContainerStyle={s.pad}
         ListEmptyComponent={<Text style={s.note}>No alerts yet from the chosen apps.</Text>}
         renderItem={({item}) => (
@@ -170,8 +189,13 @@ function DebugList() {
             <Text style={s.small}>
               {new Date(item.receivedAt).toLocaleString()} · {item.packageName}
             </Text>
-            <Text style={s.bold}>{item.title}</Text>
-            <Text selectable>{item.text}</Text>
+            <Text selectable style={s.dark}>
+              {item.text}
+            </Text>
+            <Text style={item.result === 'needs_review' ? s.bad : item.result === 'ignored' ? s.small : s.ok}>
+              {RESULT_LABEL[item.result]}
+              {item.amountPaisa != null && `: ${rupees(item.amountPaisa)} to ${item.payee} (${item.bank})`}
+            </Text>
           </View>
         )}
       />
@@ -196,7 +220,7 @@ const s = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'center', paddingVertical: 8},
   check: {fontSize: 22, marginRight: 10, color: '#222'},
   small: {fontSize: 12, color: '#777'},
-  bold: {fontWeight: '700', color: '#222'},
+  dark: {color: '#222'},
   gap: {height: 16},
   buttons: {flexDirection: 'row', justifyContent: 'space-between'},
   card: {borderWidth: 1, borderColor: '#e3e3e3', borderRadius: 8, padding: 10, marginBottom: 10},

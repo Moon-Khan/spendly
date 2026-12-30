@@ -12,6 +12,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.uimanager.ViewManager
+import com.spendly.db.SpendlyDb
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -63,12 +64,33 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
     ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 
+  /** Alerts received in the last 30 days, each with the expense it saved (if any). */
   @ReactMethod
-  fun getDebugAlerts(promise: Promise) = promise.resolve(Store.alerts(ctx).toString())
+  fun getDebugAlerts(promise: Promise) = SpendlyDb.io.execute {
+    try {
+      val arr = JSONArray()
+      SpendlyDb.get(ctx).dao().recentAlerts().forEach { a ->
+        arr.put(
+          JSONObject()
+            .put("id", a.id)
+            .put("packageName", a.appPackage)
+            .put("text", a.text)
+            .put("receivedAt", a.receivedAt)
+            .put("result", a.result)
+            .put("amountPaisa", a.amountPaisa ?: JSONObject.NULL)
+            .put("payee", a.payee ?: JSONObject.NULL)
+            .put("bank", a.bank ?: JSONObject.NULL),
+        )
+      }
+      promise.resolve(arr.toString())
+    } catch (e: Exception) {
+      promise.reject("db", e)
+    }
+  }
 
   @ReactMethod
-  fun clearDebugAlerts(promise: Promise) {
-    Store.clearAlerts(ctx)
+  fun clearDebugAlerts(promise: Promise) = SpendlyDb.io.execute {
+    SpendlyDb.get(ctx).dao().deleteAllAlerts()
     promise.resolve(true)
   }
 }
