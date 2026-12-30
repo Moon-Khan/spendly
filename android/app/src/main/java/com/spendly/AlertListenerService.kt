@@ -78,6 +78,7 @@ class AlertListenerService : NotificationListenerService() {
             )
           }
         }
+        is ParseResult.Received -> result = AlertResult.RECEIVED
         ParseResult.NeedsReview -> result = AlertResult.NEEDS_REVIEW
         ParseResult.Ignored -> result = AlertResult.IGNORED
       }

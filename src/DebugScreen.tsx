@@ -37,9 +37,9 @@ export default function DebugScreen() {
               style={
                 item.result === 'needs_review'
                   ? s.bad
-                  : item.result === 'ignored'
-                  ? s.small
-                  : s.ok
+                  : item.result === 'saved' || item.result === 'same_reference'
+                  ? s.ok
+                  : s.small
               }
             >
               {RESULT_LABEL[item.result]}

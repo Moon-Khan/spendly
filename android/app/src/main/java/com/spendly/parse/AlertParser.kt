@@ -15,6 +15,14 @@ sealed interface ParseResult {
     val paidAt: Long?,
   ) : ParseResult
 
+  /** Money coming in. Never an expense; kept for matching repayments (step 7). */
+  data class Received(
+    val bank: String,
+    val amountPaisa: Long,
+    val from: String,
+    val reference: String?,
+  ) : ParseResult
+
   /** Not about money moving: OTP codes and the like. Logged, never an expense. */
   data object Ignored : ParseResult
 
@@ -22,8 +30,16 @@ sealed interface ParseResult {
   data object NeedsReview : ParseResult
 }
 
+/** One bank or wallet. Returns null when the text is not one of its known formats. */
+interface BankParser {
+  fun parse(t: String): ParseResult?
+}
+
+/** "2,500" or "2,500.50". */
+internal const val AMOUNT = "([\\d,]+(?:\\.\\d{1,2})?)"
+
 object AlertParser {
-  private val parsers = listOf(BahlParser)
+  private val parsers = listOf(BahlParser, HblParser, JazzCashParser, SadaPayParser)
 
   private val otp = Regex("\\b(OTP|one[- ]time (password|pin|code)|verification code)\\b", RegexOption.IGNORE_CASE)
   private val moneyWords = Regex(
@@ -48,28 +64,4 @@ object AlertParser {
     } catch (e: java.text.ParseException) {
       null
     }
-}
-
-/** Bank AL Habib. Formats come only from real samples; add each new one with its test. */
-object BahlParser {
-  const val BANK = "Bank AL Habib"
-
-  // Sample (app notification, com.alhabib.digitalapp):
-  // "PKR 10.00 sent to <NAME> HBL/Konnect from your BAHL A/C <4 digits> on 30-12-2026 06:08 PM via Raast Tx ID BAHL<digits>"
-  private val sent = Regex(
-    "^PKR ([\\d,]+(?:\\.\\d{1,2})?) sent to (.+?) from your BAHL A/C (\\S+) on " +
-      "(\\d{2}-\\d{2}-\\d{4} \\d{2}:\\d{2} [AP]M) via (.+?) Tx ID (\\S+)$",
-  )
-
-  fun parse(t: String): ParseResult? {
-    val m = sent.matchEntire(t) ?: return null
-    val (amount, payee, _, at, _, ref) = m.destructured
-    return ParseResult.Payment(
-      bank = BANK,
-      amountPaisa = AlertParser.paisa(amount),
-      payee = payee,
-      reference = ref,
-      paidAt = AlertParser.time(at, "dd-MM-yyyy hh:mm a"),
-    )
-  }
 }
