@@ -9,6 +9,10 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.spendly.reason.CategoryDef
+import com.spendly.reason.CategoryMatcher
 import java.util.concurrent.Executors
 
 object Status {
@@ -41,7 +45,19 @@ data class Expense(
   val status: String = Status.NEEDS_REASON,
   /** "alert" or "cash". */
   val source: String = "alert",
+  /** When to ask "kis liye?". Null once asked. Kept here so a prompt survives the service being stopped. */
+  val promptAt: Long? = null,
 )
+
+@Entity(tableName = "categories")
+data class Category(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val name: String,
+  /** Comma separated. */
+  val keywords: String,
+) {
+  fun toDef() = CategoryDef(id, name, keywords.split(",").map { it.trim() }.filter { it.isNotEmpty() })
+}
 
 @Entity(tableName = "alerts")
 data class Alert(
@@ -65,6 +81,8 @@ data class AlertWithExpense(
   val amountPaisa: Long?,
   val payee: String?,
   val bank: String?,
+  val reason: String?,
+  val category: String?,
 )
 
 @Dao
@@ -86,16 +104,35 @@ interface SpendlyDao {
   fun deleteAllAlerts()
 
   @Query(
-    "SELECT a.id, a.appPackage, a.text, a.receivedAt, a.result, a.expenseId, e.amountPaisa, e.payee, e.bank " +
-      "FROM alerts a LEFT JOIN expenses e ON e.id = a.expenseId ORDER BY a.receivedAt DESC LIMIT 200",
+    "SELECT a.id, a.appPackage, a.text, a.receivedAt, a.result, a.expenseId, e.amountPaisa, e.payee, e.bank, " +
+      "e.reason, c.name AS category FROM alerts a LEFT JOIN expenses e ON e.id = a.expenseId " +
+      "LEFT JOIN categories c ON c.id = e.categoryId ORDER BY a.receivedAt DESC LIMIT 200",
   )
   fun recentAlerts(): List<AlertWithExpense>
 
   @Query("SELECT * FROM expenses ORDER BY paidAt DESC LIMIT 200")
   fun recentExpenses(): List<Expense>
+
+  @Query("SELECT * FROM expenses WHERE id = :id")
+  fun expense(id: Long): Expense?
+
+  @Query("SELECT * FROM expenses WHERE promptAt IS NOT NULL AND promptAt <= :now")
+  fun duePrompts(now: Long): List<Expense>
+
+  @Query("SELECT MIN(promptAt) FROM expenses WHERE promptAt IS NOT NULL")
+  fun nextPromptAt(): Long?
+
+  @Query("UPDATE expenses SET promptAt = NULL WHERE id = :id")
+  fun clearPrompt(id: Long)
+
+  @Query("UPDATE expenses SET reason = :reason, categoryId = :categoryId, status = :status, promptAt = NULL WHERE id = :id")
+  fun setReason(id: Long, reason: String, categoryId: Long, status: String)
+
+  @Query("SELECT * FROM categories ORDER BY id")
+  fun categories(): List<Category>
 }
 
-@Database(entities = [Expense::class, Alert::class], version = 1, exportSchema = false)
+@Database(entities = [Expense::class, Alert::class, Category::class], version = 2, exportSchema = false)
 abstract class SpendlyDb : RoomDatabase() {
   abstract fun dao(): SpendlyDao
 
@@ -108,8 +145,29 @@ abstract class SpendlyDb : RoomDatabase() {
     fun get(ctx: Context): SpendlyDb =
       instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder(ctx.applicationContext, SpendlyDb::class.java, "spendly.db")
+          .addMigrations(MIGRATION_1_2)
+          .addCallback(object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) = seedCategories(db)
+          })
           .build()
           .also { instance = it }
       }
+  }
+}
+
+private fun seedCategories(db: SupportSQLiteDatabase) {
+  CategoryMatcher.STARTING.forEach { (name, keywords) ->
+    db.execSQL("INSERT INTO categories (name, keywords) VALUES (?, ?)", arrayOf(name, keywords.joinToString(",")))
+  }
+}
+
+/** Step 3: categories and pending prompts. Keeps expenses saved by step 2. */
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("ALTER TABLE expenses ADD COLUMN promptAt INTEGER")
+    db.execSQL(
+      "CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, keywords TEXT NOT NULL)",
+    )
+    seedCategories(db)
   }
 }

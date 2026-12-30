@@ -10,9 +10,13 @@ import com.spendly.db.Expense
 import com.spendly.db.SpendlyDb
 import com.spendly.parse.AlertParser
 import com.spendly.parse.ParseResult
+import com.spendly.reason.Prompter
 
 /** Receives every posted notification; keeps only those from the bank and SMS apps the user picked in setup. */
 class AlertListenerService : NotificationListenerService() {
+
+  /** Shows any "kis liye?" prompt missed while Android had stopped the service. */
+  override fun onListenerConnected() = Prompter.showDue(this)
 
   override fun onNotificationPosted(sbn: StatusBarNotification) {
     if (sbn.packageName !in Store.chosenPackages(this)) return
@@ -69,6 +73,7 @@ class AlertListenerService : NotificationListenerService() {
                 bank = p.bank,
                 paidAt = p.paidAt ?: postedAt,
                 reference = p.reference,
+                promptAt = now + Store.promptDelaySeconds(ctx) * 1000L,
               ),
             )
           }
@@ -77,6 +82,7 @@ class AlertListenerService : NotificationListenerService() {
         ParseResult.Ignored -> result = AlertResult.IGNORED
       }
       dao.insertAlert(Alert(appPackage = pkg, text = masked, receivedAt = now, result = result, expenseId = expenseId))
+      if (result == AlertResult.SAVED) Prompter.showDue(ctx)
     }
   }
 }

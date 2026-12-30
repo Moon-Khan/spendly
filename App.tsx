@@ -4,6 +4,7 @@ import {
   Button,
   FlatList,
   NativeModules,
+  PermissionsAndroid,
   Platform,
   Pressable,
   ScrollView,
@@ -19,7 +20,13 @@ const {Spendly} = NativeModules;
 
 type App = {packageName: string; label: string};
 type OwnAccount = {label: string; digits: string};
-type Settings = {bankPackages: string[]; nameSpellings: string[]; ownAccounts: OwnAccount[]};
+type Settings = {
+  bankPackages: string[];
+  nameSpellings: string[];
+  ownAccounts: OwnAccount[];
+  speechLanguage?: 'ur-PK' | 'en-US';
+  promptDelaySeconds?: number;
+};
 type Alert = {
   id: number;
   packageName: string;
@@ -29,6 +36,8 @@ type Alert = {
   amountPaisa: number | null;
   payee: string | null;
   bank: string | null;
+  reason: string | null;
+  category: string | null;
 };
 
 const RESULT_LABEL: Record<Alert['result'], string> = {
@@ -84,6 +93,8 @@ function Setup() {
   const [filter, setFilter] = useState('');
   const [names, setNames] = useState('');
   const [accounts, setAccounts] = useState('');
+  const [speech, setSpeech] = useState<'ur-PK' | 'en-US'>('ur-PK');
+  const [rest, setRest] = useState<Partial<Settings>>({});
   const [saved, setSaved] = useState('');
 
   const refresh = useCallback(() => {
@@ -95,6 +106,8 @@ function Setup() {
     Spendly.getInstalledApps().then((j: string) => setApps(JSON.parse(j)));
     Spendly.getSettings().then((j: string) => {
       const st: Settings = JSON.parse(j);
+      setRest(st);
+      setSpeech(st.speechLanguage ?? 'ur-PK');
       setChosen(new Set(st.bankPackages));
       setNames(st.nameSpellings.join('\n'));
       setAccounts(st.ownAccounts.map(a => (a.label ? `${a.label}: ${a.digits}` : a.digits)).join('\n'));
@@ -109,11 +122,17 @@ function Setup() {
 
   const save = async () => {
     const st: Settings = {
+      ...rest,
+      speechLanguage: speech,
       bankPackages: [...chosen],
       nameSpellings: lines(names),
       ownAccounts: parseAccounts(accounts),
     };
     await Spendly.saveSettings(JSON.stringify(st));
+    if (Number(Platform.Version) >= 33) {
+      // Android 13+: the "kis liye?" prompt needs permission to show notifications.
+      await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+    }
     setSaved(`Saved. Reading ${chosen.size} app(s).`);
   };
 
@@ -159,6 +178,20 @@ function Setup() {
       <Text style={s.note}>One per line as “label: last digits”, e.g. “HBL: 4321”.</Text>
       <TextInput style={[s.input, s.multi]} multiline value={accounts} onChangeText={setAccounts} />
 
+      <Text style={s.h}>5. Speaking the reason</Text>
+      <Text style={s.note}>
+        Urdu returns Urdu script; English suits Roman Urdu and English words. Try both and keep the one that hears you
+        better.
+      </Text>
+      <View style={s.buttons}>
+        {(['ur-PK', 'en-US'] as const).map(l => (
+          <Pressable key={l} onPress={() => setSpeech(l)} style={s.row}>
+            <Text style={s.check}>{speech === l ? '◉' : '○'}</Text>
+            <Text style={s.dark}>{l === 'ur-PK' ? 'Urdu' : 'English'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       <View style={s.gap} />
       <Button title="Save setup" onPress={save} />
       {!!saved && <Text style={s.ok}>{saved}</Text>}
@@ -196,6 +229,11 @@ function DebugList() {
               {RESULT_LABEL[item.result]}
               {item.amountPaisa != null && `: ${rupees(item.amountPaisa)} to ${item.payee} (${item.bank})`}
             </Text>
+            {item.amountPaisa != null && (
+              <Text style={s.dark}>
+                {item.reason ? `Reason: “${item.reason}” → ${item.category}` : 'No reason yet'}
+              </Text>
+            )}
           </View>
         )}
       />
