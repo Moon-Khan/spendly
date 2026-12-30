@@ -22,5 +22,17 @@ class CategoryMatcherTest {
 
   @Test fun wholeWordsOnly() = assertEquals("Other", cat("billi ka khilona")) // "billi" is not "bill"
 
+  @Test fun doubledVowels() = assertEquals("Groceries", cat("ghar ka raashan"))
+
+  @Test fun missingLetter() = assertEquals("Groceries", cat("ghar ka rashn"))
+
+  @Test fun pluralSuffix() = assertEquals("Groceries", cat("sabziyan li"))
+
+  @Test fun englishTypo() = assertEquals("Health", cat("medicin li"))
+
+  @Test fun namesDoNotMatchLoosely() = assertEquals("Other", cat("Ali Khan ko diye")) // "khan" is not "khana"
+
+  @Test fun exactBeatsClose() = assertEquals("Food", cat("raashan nahi, pizza")) // exact "pizza" beats close "raashan"
+
   @Test fun noMatchIsOther() = assertEquals("Other", cat("kuch bhi"))
 }
