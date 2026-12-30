@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import DebugScreen from './src/DebugScreen';
@@ -6,7 +6,7 @@ import ExpensesScreen from './src/ExpensesScreen';
 import MonthScreen from './src/MonthScreen';
 import ReviewScreen from './src/ReviewScreen';
 import SettingsScreen from './src/SettingsScreen';
-import { Category, Month, Spendly, s, useOnResume } from './src/shared';
+import { Month, Spendly, s, useOnResume } from './src/shared';
 
 const TABS = ['Month', 'Expenses', 'Review', 'Settings', 'Debug'] as const;
 type Tab = (typeof TABS)[number];
@@ -16,15 +16,11 @@ export default function Root() {
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
   const [month, setMonth] = useState<Month | null>(null);
-  const [categories, setCategories] = useState<Category[]>([]);
 
   const load = useCallback(() => {
     Spendly.getMonth(ym.y, ym.m).then((j: string) => setMonth(JSON.parse(j)));
   }, [ym]);
   useOnResume(load);
-  useEffect(() => {
-    Spendly.getCategories().then((j: string) => setCategories(JSON.parse(j)));
-  }, []);
 
   const shift = (d: number) => {
     const t = new Date(ym.y, ym.m - 1 + d, 1);
@@ -73,11 +69,7 @@ export default function Root() {
         )}
         {tab === 'Month' && <MonthScreen month={month} />}
         {tab === 'Expenses' && (
-          <ExpensesScreen
-            expenses={month?.expenses ?? []}
-            categories={categories}
-            onChanged={load}
-          />
+          <ExpensesScreen expenses={month?.expenses ?? []} onChanged={load} />
         )}
         {tab === 'Review' && <ReviewScreen onChanged={load} />}
         {tab === 'Settings' && <SettingsScreen />}

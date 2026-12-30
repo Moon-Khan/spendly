@@ -68,7 +68,6 @@ export type Month = {
   byBank: Line[];
   expenses: Expense[];
 };
-export type Category = { id: number; name: string };
 
 /** Calls fn now and whenever the app comes back to the front. */
 export function useOnResume(fn: () => void) {

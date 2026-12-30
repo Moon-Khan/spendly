@@ -130,9 +130,6 @@ interface SpendlyDao {
   @Query("SELECT * FROM categories ORDER BY id")
   fun categories(): List<Category>
 
-  @Query("UPDATE categories SET keywords = :keywords WHERE id = :id")
-  fun setKeywords(id: Long, keywords: String)
-
   @Query("SELECT * FROM expenses WHERE paidAt >= :from AND paidAt < :to ORDER BY paidAt DESC")
   fun expensesBetween(from: Long, to: Long): List<Expense>
 

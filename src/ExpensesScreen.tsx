@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Category, Expense, Spendly, rupees, s } from './shared';
+import { Expense, Spendly, rupees, s } from './shared';
 
 const STATUS_NOTE: Partial<Record<Expense['status'], string>> = {
   own_transfer: 'Own transfer — not spending',
@@ -15,25 +15,13 @@ const STATUS_NOTE: Partial<Record<Expense['status'], string>> = {
   needs_review: 'Needs review',
 };
 
-function Editor({
-  e,
-  categories,
-  onSaved,
-}: {
-  e: Expense;
-  categories: Category[];
-  onSaved: () => void;
-}) {
+function Editor({ e, onSaved }: { e: Expense; onSaved: () => void }) {
   const [reason, setReason] = useState(e.reason ?? '');
-  const [cat, setCat] = useState<number | null>(e.categoryId);
   const [error, setError] = useState('');
 
+  // The category always comes from the reason's keywords; no match is Other.
   const save = () => {
-    // A newly tapped category is the user's choice and teaches the matcher.
-    // Otherwise a changed reason is re-matched (-1); an unchanged one keeps its category.
-    const reasonChanged = reason.trim() !== (e.reason ?? '');
-    const picked = cat !== e.categoryId ? cat! : reasonChanged ? -1 : cat ?? -1;
-    Spendly.labelExpense(e.id, reason, picked)
+    Spendly.labelExpense(e.id, reason)
       .then(onSaved)
       .catch((err: Error) => setError(err.message));
   };
@@ -46,20 +34,7 @@ function Editor({
         value={reason}
         onChangeText={setReason}
       />
-      <Text style={s.small}>
-        Category (leave as is to pick from the reason)
-      </Text>
-      <View style={s.chips}>
-        {categories.map(c => (
-          <Pressable
-            key={c.id}
-            onPress={() => setCat(c.id)}
-            style={[s.chip, cat === c.id && s.chipOn]}
-          >
-            <Text style={cat === c.id ? s.chipTextOn : s.dark}>{c.name}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Text style={s.small}>The category is picked from the reason.</Text>
       {!!error && <Text style={s.bad}>{error}</Text>}
       <Button title="Save" onPress={save} />
     </View>
@@ -68,11 +43,9 @@ function Editor({
 
 export default function ExpensesScreen({
   expenses,
-  categories,
   onChanged,
 }: {
   expenses: Expense[];
-  categories: Category[];
   onChanged: () => void;
 }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -110,7 +83,6 @@ export default function ExpensesScreen({
           {open === e.id && (
             <Editor
               e={e}
-              categories={categories}
               onSaved={() => {
                 setOpen(null);
                 onChanged();

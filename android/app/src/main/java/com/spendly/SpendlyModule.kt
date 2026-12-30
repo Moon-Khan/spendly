@@ -138,26 +138,16 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
       .toString()
   }
 
+  /** Sets an expense's reason from the app. Its category always comes from the reason (no match: Other). */
   @ReactMethod
-  fun getCategories(promise: Promise) = db(promise) { dao ->
-    JSONArray().apply { dao.categories().forEach { put(JSONObject().put("id", it.id).put("name", it.name)) } }.toString()
-  }
-
-  /**
-   * Sets an expense's reason and category from the app. categoryId < 0 picks it from the reason.
-   * A category the matcher would not have chosen teaches it the reason's words.
-   */
-  @ReactMethod
-  fun labelExpense(id: Double, reason: String, categoryId: Double, promise: Promise) = db(promise) { dao ->
-    val cats = dao.categories().map { it.toDef() }
+  fun labelExpense(id: Double, reason: String, promise: Promise) = db(promise) { dao ->
     val text = reason.trim()
-    val chosen = categoryId.toLong().takeIf { it >= 0 }
-    val catId = chosen ?: if (text.isEmpty()) null else CategoryMatcher.match(text, cats).id
-    if (chosen != null && text.isNotEmpty()) {
-      CategoryMatcher.learn(text, chosen, cats).forEach { dao.setKeywords(it.id, it.keywords.joinToString(",")) }
+    if (text.isEmpty()) {
+      dao.setLabel(id.toLong(), null, null, Status.NEEDS_REASON)
+    } else {
+      val cat = CategoryMatcher.match(text, dao.categories().map { it.toDef() })
+      dao.setLabel(id.toLong(), text, cat.id, Status.COMPLETE)
     }
-    val status = if (catId == null) Status.NEEDS_REASON else Status.COMPLETE
-    dao.setLabel(id.toLong(), text.ifEmpty { null }, catId, status)
     true
   }
 
