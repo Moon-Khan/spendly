@@ -34,6 +34,22 @@ class AlertParserTest {
   }
 
   @Test
+  fun bahlAppNotificationWithStarredAccount() {
+    // As the app shows it: account written "*1234", 24-digit Tx ID.
+    val text = "PKR 5.00 sent to ALI RAZA HBL/Konnect from your BAHL A/C *1234 on 30-12-2026 06:58 PM via Raast Tx ID BAHL000000000000000000001035"
+    val p = AlertParser.parse(text) as ParseResult.Payment
+    assertEquals(500L, p.amountPaisa)
+    assertEquals("ALI RAZA HBL/Konnect", p.payee)
+    assertEquals("BAHL000000000000000000001035", p.reference)
+  }
+
+  @Test
+  fun bahlLoginAlertIsIgnored() {
+    val text = "You have successfully logged in on vivo 1940 at 30-12-2026 06:57 PM. If not initiated by you, call (+92 21) 111 014 014."
+    assertEquals(ParseResult.Ignored, AlertParser.parse(text))
+  }
+
+  @Test
   fun unknownMoneyTextNeedsReview() {
     assertEquals(ParseResult.NeedsReview, AlertParser.parse("PKR 500.00 received in your BAHL A/C 1234 from ALI"))
   }
