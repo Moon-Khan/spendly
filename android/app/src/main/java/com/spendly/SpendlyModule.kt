@@ -79,7 +79,9 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
             .put("result", a.result)
             .put("amountPaisa", a.amountPaisa ?: JSONObject.NULL)
             .put("payee", a.payee ?: JSONObject.NULL)
-            .put("bank", a.bank ?: JSONObject.NULL),
+            .put("bank", a.bank ?: JSONObject.NULL)
+            .put("reason", a.reason ?: JSONObject.NULL)
+            .put("category", a.category ?: JSONObject.NULL),
         )
       }
       promise.resolve(arr.toString())

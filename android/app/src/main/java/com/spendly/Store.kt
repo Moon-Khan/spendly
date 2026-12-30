@@ -23,6 +23,12 @@ object Store {
     return (0 until arr.length()).map { arr.getString(it) }.toSet()
   }
 
+  /** Seconds between saving a payment and asking "kis liye?". */
+  fun promptDelaySeconds(ctx: Context): Int = settings(ctx).optInt("promptDelaySeconds", 30)
+
+  /** Speech recognition language: "ur-PK" (returns Urdu script) or "en-US". */
+  fun speechLanguage(ctx: Context): String = settings(ctx).optString("speechLanguage", "ur-PK")
+
   /** Masks long digit runs (account / card / phone numbers), keeping the last 4. Amounts with commas stay readable. */
   fun mask(text: String): String =
     Regex("\\d{5,}").replace(text) { m -> "*".repeat(m.value.length - 4) + m.value.takeLast(4) }

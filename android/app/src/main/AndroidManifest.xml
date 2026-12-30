@@ -1,12 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Setup lists launchable apps so the user picks bank and SMS apps (no hard-coded package names). -->
     <queries>
       <intent>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+      </intent>
+      <!-- Speech recognition service (Android 11+ package visibility). -->
+      <intent>
+        <action android:name="android.speech.RecognitionService" />
       </intent>
     </queries>
 
@@ -42,5 +48,14 @@
           <action android:name="android.service.notification.NotificationListenerService" />
         </intent-filter>
       </service>
+      <activity
+        android:name=".reason.VoiceActivity"
+        android:theme="@style/VoiceTheme"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:taskAffinity="" />
+      <receiver
+        android:name=".reason.ReasonReceiver"
+        android:exported="false" />
     </application>
 </manifest>
