@@ -38,9 +38,14 @@ class ReminderReceiver : BroadcastReceiver() {
         ctx, 0, Intent(ctx, ReminderReceiver::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
-      // shortcut: inexact alarm, Android may deliver it some minutes late; exact alarms need extra permission on Android 12+.
-      ctx.getSystemService(AlarmManager::class.java)
-        .setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Reminder.nextAt(System.currentTimeMillis()), pi)
+      val am = ctx.getSystemService(AlarmManager::class.java)
+      val at = Reminder.nextAt(System.currentTimeMillis())
+      // An inexact alarm may be hours late. Exact needs no permission before Android 12; after, only if the user allowed it.
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+      } else {
+        am.setWindow(AlarmManager.RTC_WAKEUP, at, 15 * 60 * 1000L, pi)
+      }
     }
 
     private fun notify(ctx: Context, title: String) {
