@@ -20,7 +20,8 @@ object CategoryMatcher {
     "Food" to listOf(
       "khana", "food", "lunch", "dinner", "breakfast", "nashta", "pizza", "burger", "biryani", "chai", "tea",
       "restaurant", "dhaba", "shawarma", "kfc",
-      "کھانا", "ناشتہ", "چائے", "پیزا", "برگر", "بریانی",
+      "biscuit", "snacks", "chips", "samosa", "pakora", "juice", "cold drink", "coke", "pepsi", "ice cream", "mithai",
+      "کھانا", "بسکٹ", "سموسہ", "پکوڑے", "جوس", "مٹھائی", "ناشتہ", "چائے", "پیزا", "برگر", "بریانی",
     ),
     "Petrol and Transport" to listOf(
       "petrol", "fuel", "diesel", "cng", "uber", "careem", "indrive", "bykea", "rickshaw", "taxi", "bus", "fare",

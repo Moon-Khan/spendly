@@ -171,6 +171,10 @@ abstract class SpendlyDb : RoomDatabase() {
           .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
           .addCallback(object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) = seedCategories(db)
+            // Keywords live in code (nothing is learned), so new ones reach installed apps.
+            override fun onOpen(db: SupportSQLiteDatabase) = CategoryMatcher.STARTING.forEach { (name, keywords) ->
+              db.execSQL("UPDATE categories SET keywords = ? WHERE name = ?", arrayOf(keywords.joinToString(","), name))
+            }
           })
           .build()
           .also { instance = it }

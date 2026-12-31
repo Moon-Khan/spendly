@@ -1,7 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, View } from 'react-native';
-import { CircleCheck, Plus } from 'lucide-react-native';
-import { Spendly, useOnResume } from './shared';
+import { CircleCheck, Pencil, Plus } from 'lucide-react-native';
+import { Spendly, rupees, useOnResume } from './shared';
 import { Button, Card, Empty, Field, Header, Sheet, T, styles } from './ui/kit';
 import { radius, space, useTheme } from './ui/theme';
 
@@ -18,6 +18,20 @@ const toPaisa = (t: string) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
 };
 
+/**
+ * Best guess at the amount and who was paid, for the user to confirm.
+ * These alerts are ones no parser could read, so the guess is always shown before saving.
+ */
+export const guess = (text: string) => {
+  const t = text.replace(/\s+/g, ' ');
+  const amount = /(?:PKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)/i.exec(t)?.[1] ?? '';
+  const payee =
+    /\b(?:sent to|paid to|transferred to|to|at)\s+(.+?)(?=\s+(?:from|on|via|through|using|for)\b|[.,;]|$)/i
+      .exec(t)?.[1]
+      ?.trim() ?? '';
+  return { amount, payee };
+};
+
 function AddSheet({
   a,
   onClose,
@@ -30,19 +44,25 @@ function AddSheet({
   const { c } = useTheme();
   const [amount, setAmount] = useState('');
   const [payee, setPayee] = useState('');
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => {
+    const g = guess(a?.text ?? '');
+    setAmount(g.amount);
+    setPayee(g.payee);
+    // Fields only when something could not be read, or the user asks.
+    setEditing(toPaisa(g.amount) === null || !g.payee);
+    setError('');
+  }, [a]);
   if (!a) return null;
+  const paisa = toPaisa(amount);
   const add = () => {
-    const paisa = toPaisa(amount);
-    if (paisa === null || !payee.trim())
+    if (paisa === null || !payee.trim()) {
+      setEditing(true);
       return setError('Enter the amount and who was paid, as the alert shows.');
-    Spendly.addFromAlert(a.id, paisa, payee)
-      .then(() => {
-        setAmount('');
-        setPayee('');
-        setError('');
-        onDone();
-      })
+    }
+    Spendly.addFromAlert(a.id, paisa, payee.trim())
+      .then(onDone)
       .catch((e: Error) => setError(e.message));
   };
   return (
@@ -59,20 +79,40 @@ function AddSheet({
           {a.text}
         </T>
       </View>
-      <Field
-        label="Amount (Rs.)"
-        placeholder="2,500"
-        keyboardType="decimal-pad"
-        value={amount}
-        onChangeText={setAmount}
-        autoFocus
-      />
-      <Field
-        label="Paid to"
-        placeholder="Ali Traders"
-        value={payee}
-        onChangeText={setPayee}
-      />
+      {editing ? (
+        <>
+          <Field
+            label="Amount (Rs.)"
+            placeholder="2,500"
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+            autoFocus={!amount}
+          />
+          <Field
+            label="Paid to"
+            placeholder="Ali Traders"
+            value={payee}
+            onChangeText={setPayee}
+          />
+        </>
+      ) : (
+        <View style={[styles.row, { marginBottom: space.lg, gap: space.md }]}>
+          <View style={{ flex: 1 }}>
+            <T v="title">{rupees(paisa ?? 0)}</T>
+            <T muted numberOfLines={2}>
+              to {payee}
+            </T>
+          </View>
+          <Button
+            small
+            kind="ghost"
+            icon={Pencil}
+            title="Edit"
+            onPress={() => setEditing(true)}
+          />
+        </View>
+      )}
       {!!error && (
         <T color={c.danger} style={{ marginBottom: space.md }}>
           {error}

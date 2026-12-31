@@ -35,4 +35,10 @@ class CategoryMatcherTest {
   @Test fun exactBeatsClose() = assertEquals("Food", cat("raashan nahi, pizza")) // exact "pizza" beats close "raashan"
 
   @Test fun noMatchIsOther() = assertEquals("Other", cat("kuch bhi"))
+
+  @Test
+  fun snacksAreFood() {
+    assertEquals("Food", cat("biscuits liye"))
+    assertEquals("Food", cat("for biscuit"))
+  }
 }
