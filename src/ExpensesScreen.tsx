@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, SectionList, View } from 'react-native';
-import { CircleAlert, Copy, ReceiptText } from 'lucide-react-native';
+import { Banknote, CircleAlert, Copy, ReceiptText } from 'lucide-react-native';
 import { Expense, Spendly, rupees } from './shared';
 import {
   Button,
@@ -43,10 +43,12 @@ const time = (t: number) =>
 
 function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
   const { c } = useTheme();
+  const cash = e.status === 'cash_withdrawal';
   const notSpending = e.status === 'duplicate' || e.status === 'own_transfer';
   return (
     <Pressable
-      onPress={onPress}
+      onPress={cash ? undefined : onPress}
+      disabled={cash}
       accessibilityRole="button"
       style={({ pressed }) => [
         styles.row,
@@ -60,6 +62,8 @@ function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
     >
       {e.status === 'duplicate' ? (
         <IconBubble icon={Copy} color={c.faint} />
+      ) : cash ? (
+        <IconBubble icon={Banknote} color={c.muted} />
       ) : (
         <CategoryIcon name={e.reason ? e.category : null} />
       )}
@@ -67,7 +71,11 @@ function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
         <T v="strong" numberOfLines={1}>
           {e.payee}
         </T>
-        {e.reason ? (
+        {cash ? (
+          <T v="caption" muted>
+            Cash withdrawn · not spending
+          </T>
+        ) : e.reason ? (
           // ‎ keeps Urdu-script reasons from flipping the line
           <T v="caption" muted numberOfLines={1}>
             {`‎“${e.reason}”‎ · ${e.category}`}
@@ -86,7 +94,7 @@ function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
       <View style={{ alignItems: 'flex-end' }}>
         <T
           v="strong"
-          color={notSpending ? c.faint : c.text}
+          color={notSpending || cash ? c.muted : c.text}
           style={notSpending && { textDecorationLine: 'line-through' }}
         >
           {rupees(e.mySharePaisa)}
@@ -234,7 +242,11 @@ export default function ExpensesScreen({
       if (!sec || sec.title !== title)
         out.push((sec = { title, total: 0, data: [] }));
       sec.data.push(e);
-      if (e.status !== 'duplicate' && e.status !== 'own_transfer')
+      if (
+        e.status !== 'duplicate' &&
+        e.status !== 'own_transfer' &&
+        e.status !== 'cash_withdrawal'
+      )
         sec.total += e.mySharePaisa;
     }
     return out;

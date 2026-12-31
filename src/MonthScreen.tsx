@@ -1,6 +1,6 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
-import { CircleAlert, Landmark, Sparkles } from 'lucide-react-native';
+import { Banknote, CircleAlert, Landmark, Sparkles } from 'lucide-react-native';
 import { Line, Month, rupees } from './shared';
 import {
   Card,
@@ -161,6 +161,19 @@ export default function MonthScreen({
               {month.unlabelled === 1 ? 's' : ''} a reason
             </T>
             <Chip label="Add" tone="warn" onPress={onShowUnlabelled} />
+          </Card>
+        )}
+
+        {!!month?.cashPaisa && (
+          <Card style={[styles.row, { marginTop: space.md, gap: space.md }]}>
+            <IconBubble icon={Banknote} color={c.muted} />
+            <View style={{ flex: 1 }}>
+              <T v="strong">Cash withdrawn</T>
+              <T v="caption" muted>
+                From ATMs · not counted as spending
+              </T>
+            </View>
+            <T v="strong">{rupees(month.cashPaisa)}</T>
           </Card>
         )}
 

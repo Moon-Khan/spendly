@@ -36,6 +36,15 @@ class MonthSummaryTest {
   }
 
   @Test
+  fun cashWithdrawnIsShownApartNotSpending() {
+    val s = MonthSummary.summarize(listOf(e(200000, "Cash withdrawal", null, Status.CASH), e(10000, "Shop", 1, Status.COMPLETE)), names)
+    assertEquals(10000L, s.totalPaisa)
+    assertEquals(1, s.count)
+    assertEquals(0, s.unlabelled)
+    assertEquals(200000L, s.cashPaisa)
+  }
+
+  @Test
   fun flaggedPaymentsCountUntilResolved() {
     val s = MonthSummary.summarize(listOf(e(10000, "Shop", 1, Status.NEEDS_REVIEW), e(10000, "Shop", 1, Status.NEEDS_REVIEW)), names)
     assertEquals(20000L, s.totalPaisa)

@@ -123,4 +123,48 @@ class AlertParserTest {
     assertEquals(123456789L, AlertParser.paisa("1,234,567.89"))
     assertEquals(50000L, AlertParser.paisa("500"))
   }
+
+  private fun secs(s: String, pattern: String) = SimpleDateFormat(pattern, Locale.US).parse(s)!!.time
+
+  @Test
+  fun hblDebitCard() {
+    val text = "Your HBL Debit Card has been charged for a Transaction of PKR 997.00 on 31/12/2026 16:10:19."
+    assertEquals(
+      ParseResult.Payment("HBL", 99700, "HBL Debit Card", null, secs("31/12/2026 16:10:19", "dd/MM/yyyy HH:mm:ss")),
+      AlertParser.parse(text),
+    )
+  }
+
+  @Test
+  fun hblAtmIsCash() {
+    val text = "Your HBL A/C 1234***45678 has been debited with PKR 3,000.00 on 27/12/2026 21:49:35 for ATM Cash Withdrawal."
+    assertEquals(
+      ParseResult.Payment("HBL", 300000, "Cash withdrawal", null, secs("27/12/2026 21:49:35", "dd/MM/yyyy HH:mm:ss"), cash = true),
+      AlertParser.parse(text),
+    )
+  }
+
+  @Test
+  fun hblDebitForSomethingUnknownGoesToReview() {
+    val text = "Your HBL A/C 1234***45678 has been debited with PKR 3,000.00 on 27/12/2026 21:49:35 for Bill Payment."
+    assertEquals(ParseResult.NeedsReview, AlertParser.parse(text))
+  }
+
+  @Test
+  fun bahlPosCard() {
+    val text = "You made a POS transaction of PKR 3,958.00 at ALI STORE from BAHL A/C **1234 through your Visa Silver Debit Card on 13-12-2026 21:33:35"
+    assertEquals(
+      ParseResult.Payment("Bank AL Habib", 395800, "ALI STORE", null, secs("13-12-2026 21:33:35", "dd-MM-yyyy HH:mm:ss")),
+      AlertParser.parse(text),
+    )
+  }
+
+  @Test
+  fun bahlAtmIsCash() {
+    val text = "Dear Customer, you have made a Cash Withdrawal of PKR 2,000.00 at BAHL ATM from A/C **1234. For assistance, call (+9221) 111-014-014"
+    assertEquals(
+      ParseResult.Payment("Bank AL Habib", 200000, "Cash withdrawal", null, null, cash = true),
+      AlertParser.parse(text),
+    )
+  }
 }

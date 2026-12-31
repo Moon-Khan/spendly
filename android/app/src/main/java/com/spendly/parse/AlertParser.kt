@@ -13,6 +13,8 @@ sealed interface ParseResult {
     val reference: String?,
     /** Time written in the alert, or null to use the notification time. */
     val paidAt: Long?,
+    /** Cash taken out at an ATM: shown as "Cash withdrawn", not spending, never asked about. */
+    val cash: Boolean = false,
   ) : ParseResult
 
   /** Money coming in. Never an expense; kept for matching repayments (step 7). */
@@ -34,6 +36,9 @@ sealed interface ParseResult {
 interface BankParser {
   fun parse(t: String): ParseResult?
 }
+
+/** Payee shown for ATM withdrawals. */
+internal const val CASH_WITHDRAWAL = "Cash withdrawal"
 
 /** "2,500" or "2,500.50". */
 internal const val AMOUNT = "([\\d,]+(?:\\.\\d{1,2})?)"

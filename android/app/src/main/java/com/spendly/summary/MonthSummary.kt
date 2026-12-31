@@ -14,6 +14,8 @@ data class Summary(
   val byCategory: List<Line>,
   val byPayee: List<Line>,
   val byBank: List<Line>,
+  /** ATM withdrawals: shown apart, not spending. */
+  val cashPaisa: Long = 0,
 )
 
 object MonthSummary {
@@ -37,6 +39,7 @@ object MonthSummary {
       byCategory = lines { e -> e.categoryId?.let { categoryNames[it] } ?: NO_REASON },
       byPayee = lines { it.payee },
       byBank = lines { it.bank },
+      cashPaisa = expenses.filter { it.status == Status.CASH }.sumOf { it.amountPaisa },
     )
   }
 }

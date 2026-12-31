@@ -64,7 +64,8 @@ export type Expense = {
     | 'complete'
     | 'needs_review'
     | 'own_transfer'
-    | 'duplicate';
+    | 'duplicate'
+    | 'cash_withdrawal';
 };
 export type Month = {
   totalPaisa: number;
@@ -73,6 +74,8 @@ export type Month = {
   byCategory: Line[];
   byPayee: Line[];
   byBank: Line[];
+  /** ATM withdrawals, not spending. */
+  cashPaisa: number;
   expenses: Expense[];
 };
 

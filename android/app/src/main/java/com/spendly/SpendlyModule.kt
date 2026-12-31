@@ -118,6 +118,7 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
       .put("byCategory", lines(sum.byCategory))
       .put("byPayee", lines(sum.byPayee))
       .put("byBank", lines(sum.byBank))
+      .put("cashPaisa", sum.cashPaisa)
       .put(
         "expenses",
         JSONArray().apply {

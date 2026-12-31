@@ -21,6 +21,8 @@ object Status {
   const val NEEDS_REVIEW = "needs_review"
   const val OWN_TRANSFER = "own_transfer"
   const val DUPLICATE = "duplicate"
+  /** ATM withdrawal: money moved to your pocket, not spent yet. */
+  const val CASH = "cash_withdrawal"
 }
 
 object AlertResult {

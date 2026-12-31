@@ -92,6 +92,9 @@ class AlertListenerService : NotificationListenerService() {
           expenseId = when (decision) {
             is Dedupe.Decision.SameReference -> decision.existingId.also { result = AlertResult.SAME_REFERENCE }
             is Dedupe.Decision.Duplicate -> dao.insertExpense(base.copy(status = Status.DUPLICATE))
+            // Cash is never flagged or asked about: two equal withdrawals are both real and not spending.
+            is Dedupe.Decision.FlagBoth if p.cash -> dao.insertExpense(base.copy(status = Status.CASH))
+            Dedupe.Decision.New if p.cash -> dao.insertExpense(base.copy(status = Status.CASH))
             is Dedupe.Decision.FlagBoth -> {
               dao.setStatus(decision.existingId, Status.NEEDS_REVIEW)
               dao.insertExpense(base.copy(status = Status.NEEDS_REVIEW))
