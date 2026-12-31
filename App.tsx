@@ -72,7 +72,7 @@ function TabBar({
               style={{
                 paddingHorizontal: 18,
                 paddingVertical: 4,
-                borderRadius: 999,
+                borderRadius: 16,
                 backgroundColor: on ? c.accentSoft : 'transparent',
               }}
             >

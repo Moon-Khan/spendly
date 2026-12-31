@@ -126,6 +126,8 @@ export default function SettingsScreen() {
   const [rest, setRest] = useState<Partial<Settings>>({});
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Nothing can be edited or saved until the stored settings are in, so they are never overwritten with blanks.
+  const [loaded, setLoaded] = useState(false);
 
   const refresh = useCallback(() => {
     Spendly.isListenerEnabled().then(setListenerOn);
@@ -138,7 +140,7 @@ export default function SettingsScreen() {
   }, [saved]);
 
   useEffect(() => {
-    Spendly.getInstalledApps().then((j: string) => setApps(JSON.parse(j)));
+    // Settings first: listing every installed app is slow and would hold them up.
     Spendly.getSettings().then((j: string) => {
       const st: Settings = JSON.parse(j);
       setRest(st);
@@ -151,6 +153,8 @@ export default function SettingsScreen() {
           .map(a => (a.label ? `${a.label}: ${a.digits}` : a.digits))
           .join('\n'),
       );
+      setLoaded(true);
+      Spendly.getInstalledApps().then((a: string) => setApps(JSON.parse(a)));
     });
   }, []);
 
@@ -189,6 +193,7 @@ export default function SettingsScreen() {
     setSaved(true);
   };
 
+  if (!loaded) return <Header title="Settings" />;
   if (page === 'apps')
     return (
       <AppPicker
