@@ -57,5 +57,8 @@
       <receiver
         android:name=".reason.ReasonReceiver"
         android:exported="false" />
+      <receiver
+        android:name=".rules.ReminderReceiver"
+        android:exported="false" />
     </application>
 </manifest>

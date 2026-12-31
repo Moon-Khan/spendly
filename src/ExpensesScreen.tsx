@@ -12,7 +12,7 @@ import { Expense, Spendly, rupees, s } from './shared';
 const STATUS_NOTE: Partial<Record<Expense['status'], string>> = {
   own_transfer: 'Own transfer — not spending',
   duplicate: 'Duplicate — not spending',
-  needs_review: 'Needs review',
+  needs_review: 'Looks like a second, identical payment. Is it real?',
 };
 
 function Editor({ e, onSaved }: { e: Expense; onSaved: () => void }) {
@@ -81,6 +81,27 @@ export default function ExpensesScreen({
               <Text style={s.small}>{STATUS_NOTE[e.status]}</Text>
             )}
           </Pressable>
+          {(e.status === 'needs_review' || e.status === 'duplicate') && (
+            <View style={[s.buttons, s.gapTop]}>
+              <Button
+                title={
+                  e.status === 'duplicate' ? 'Not a duplicate' : 'It is real'
+                }
+                onPress={() =>
+                  Spendly.resolveExpense(e.id, false).then(onChanged)
+                }
+              />
+              {e.status === 'needs_review' && (
+                <Button
+                  title="Duplicate"
+                  color="#888"
+                  onPress={() =>
+                    Spendly.resolveExpense(e.id, true).then(onChanged)
+                  }
+                />
+              )}
+            </View>
+          )}
           {open === e.id && (
             <Editor
               e={e}

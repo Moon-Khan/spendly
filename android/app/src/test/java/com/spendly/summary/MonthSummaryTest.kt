@@ -36,6 +36,12 @@ class MonthSummaryTest {
   }
 
   @Test
+  fun flaggedPaymentsCountUntilResolved() {
+    val s = MonthSummary.summarize(listOf(e(10000, "Shop", 1, Status.NEEDS_REVIEW), e(10000, "Shop", 1, Status.NEEDS_REVIEW)), names)
+    assertEquals(20000L, s.totalPaisa)
+  }
+
+  @Test
   fun emptyMonth() {
     val s = MonthSummary.summarize(emptyList(), names)
     assertEquals(0L, s.totalPaisa)

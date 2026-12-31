@@ -14,7 +14,6 @@ import androidx.core.app.RemoteInput
 import com.spendly.R
 import com.spendly.db.Expense
 import com.spendly.db.SpendlyDb
-import com.spendly.db.Status
 import java.util.Locale
 
 /** The "kis liye?" notification: timing, showing, and saving the answer. */
@@ -95,10 +94,7 @@ object Prompter {
   fun saveReason(ctx: Context, expenseId: Long, reason: String, onSaved: (category: String) -> Unit) {
     val app = ctx.applicationContext
     SpendlyDb.io.execute {
-      val dao = SpendlyDb.get(app).dao()
-      val cat = CategoryMatcher.match(reason, dao.categories().map { it.toDef() })
-      dao.setLabel(expenseId, reason.trim(), cat.id, Status.COMPLETE)
-      onSaved(cat.name)
+      onSaved(Labels.label(SpendlyDb.get(app).dao(), expenseId, reason))
     }
   }
 

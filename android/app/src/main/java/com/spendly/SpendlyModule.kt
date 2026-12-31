@@ -17,7 +17,7 @@ import com.spendly.db.Expense
 import com.spendly.db.SpendlyDao
 import com.spendly.db.SpendlyDb
 import com.spendly.db.Status
-import com.spendly.reason.CategoryMatcher
+import com.spendly.reason.Labels
 import com.spendly.summary.Line
 import com.spendly.summary.MonthSummary
 import java.util.Calendar
@@ -148,9 +148,16 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
     if (text.isEmpty()) {
       dao.setLabel(id.toLong(), null, null, Status.NEEDS_REASON)
     } else {
-      val cat = CategoryMatcher.match(text, dao.categories().map { it.toDef() })
-      dao.setLabel(id.toLong(), text, cat.id, Status.COMPLETE)
+      Labels.label(dao, id.toLong(), text)
     }
+    true
+  }
+
+  /** Resolves a flagged expense: "needs_review" -> real or duplicate, or "duplicate" -> real. */
+  @ReactMethod
+  fun resolveExpense(id: Double, duplicate: Boolean, promise: Promise) = db(promise) { dao ->
+    val e = dao.expense(id.toLong()) ?: error("expense not found")
+    dao.setStatus(e.id, if (duplicate) Status.DUPLICATE else if (e.reason != null) Status.COMPLETE else Status.NEEDS_REASON)
     true
   }
 

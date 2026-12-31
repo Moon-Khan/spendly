@@ -51,6 +51,8 @@ data class Expense(
   val source: String = "alert",
   /** When to ask "kis liye?". Null once asked. Kept here so a prompt survives the service being stopped. */
   val promptAt: Long? = null,
+  /** The app the alert came from; tells an SMS copy from the app notification. Null for older rows. */
+  val sourcePackage: String? = null,
 )
 
 @Entity(tableName = "categories")
@@ -98,9 +100,6 @@ interface SpendlyDao {
   @Query("SELECT id FROM expenses WHERE reference = :ref LIMIT 1")
   fun expenseIdByReference(ref: String): Long?
 
-  @Query("SELECT COUNT(*) FROM alerts WHERE appPackage = :pkg AND text = :text AND receivedAt > :since")
-  fun countSameAlert(pkg: String, text: String, since: Long): Int
-
   @Query("DELETE FROM alerts WHERE receivedAt < :before")
   fun deleteAlertsBefore(before: Long)
 
@@ -132,6 +131,12 @@ interface SpendlyDao {
   @Query("SELECT * FROM categories ORDER BY id")
   fun categories(): List<Category>
 
+  @Query("UPDATE expenses SET status = :status WHERE id = :id")
+  fun setStatus(id: Long, status: String)
+
+  @Query("SELECT COUNT(*) FROM expenses WHERE status = 'needs_reason'")
+  fun unlabelledCount(): Int
+
   @Query("SELECT * FROM expenses WHERE paidAt >= :from AND paidAt < :to ORDER BY paidAt DESC")
   fun expensesBetween(from: Long, to: Long): List<Expense>
 
@@ -148,7 +153,7 @@ interface SpendlyDao {
   fun setAlertResult(id: Long, result: String, expenseId: Long?)
 }
 
-@Database(entities = [Expense::class, Alert::class, Category::class], version = 2, exportSchema = false)
+@Database(entities = [Expense::class, Alert::class, Category::class], version = 3, exportSchema = false)
 abstract class SpendlyDb : RoomDatabase() {
   abstract fun dao(): SpendlyDao
 
@@ -161,7 +166,7 @@ abstract class SpendlyDb : RoomDatabase() {
     fun get(ctx: Context): SpendlyDb =
       instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder(ctx.applicationContext, SpendlyDb::class.java, "spendly.db")
-          .addMigrations(MIGRATION_1_2)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
           .addCallback(object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) = seedCategories(db)
           })
@@ -185,5 +190,12 @@ private val MIGRATION_1_2 = object : Migration(1, 2) {
       "CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, keywords TEXT NOT NULL)",
     )
     seedCategories(db)
+  }
+}
+
+/** Step 6: the source app of each expense, for telling an SMS copy from the app notification. */
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("ALTER TABLE expenses ADD COLUMN sourcePackage TEXT")
   }
 }
