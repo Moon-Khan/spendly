@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AppState, NativeModules } from 'react-native';
+import { AppState, BackHandler, NativeModules } from 'react-native';
 
 export const { Spendly } = NativeModules;
 
@@ -78,6 +78,21 @@ export type Month = {
   cashPaisa: number;
   expenses: Expense[];
 };
+
+/**
+ * While active, the phone's back button calls fn instead of closing the app.
+ * The newest handler runs first, so an inner page wins over the tab.
+ */
+export function useBack(active: boolean, fn: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      fn();
+      return true;
+    });
+    return () => sub.remove();
+  }, [active, fn]);
+}
 
 /** Calls fn now and whenever the app comes back to the front. */
 export function useOnResume(fn: () => void) {

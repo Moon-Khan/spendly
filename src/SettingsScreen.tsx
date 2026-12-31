@@ -15,6 +15,7 @@ import {
   Spendly,
   lines,
   parseAccounts,
+  useBack,
   useOnResume,
 } from './shared';
 import {
@@ -133,6 +134,8 @@ export default function SettingsScreen() {
     Spendly.isListenerEnabled().then(setListenerOn);
   }, []);
   useOnResume(refresh);
+  const toMain = useCallback(() => setPage('main'), []);
+  useBack(page !== 'main', toMain);
   useEffect(() => {
     if (!saved) return;
     const t = setTimeout(() => setSaved(false), 2500);

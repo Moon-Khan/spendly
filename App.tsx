@@ -15,7 +15,7 @@ import ExpensesScreen, { Filter } from './src/ExpensesScreen';
 import MonthScreen from './src/MonthScreen';
 import ReviewScreen from './src/ReviewScreen';
 import SettingsScreen from './src/SettingsScreen';
-import { Month, Spendly, useOnResume } from './src/shared';
+import { Month, Spendly, useBack, useOnResume } from './src/shared';
 import { T } from './src/ui/kit';
 import { useTheme } from './src/ui/theme';
 
@@ -124,6 +124,8 @@ function Main() {
   const { c, isDark } = useTheme();
   const [tab, setTab] = useState<Tab>('home');
   const [filter, setFilter] = useState<Filter>('all');
+  const goHome = useCallback(() => setTab('home'), []);
+  useBack(tab !== 'home', goHome);
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
   const [month, setMonth] = useState<Month | null>(null);
