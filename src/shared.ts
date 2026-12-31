@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AppState, NativeModules, StyleSheet } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 
 export const { Spendly } = NativeModules;
 
@@ -102,76 +102,3 @@ export const parseAccounts = (s: string): OwnAccount[] =>
       ? { label: '', digits: l }
       : { label: l.slice(0, i).trim(), digits: l.slice(i + 1).trim() };
   });
-
-export const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff' },
-  flex: { flex: 1 },
-  pad: { padding: 16 },
-  tabs: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#ddd' },
-  tab: { flex: 1, paddingVertical: 14, alignItems: 'center' },
-  tabOn: { borderBottomWidth: 3, borderColor: '#2a7' },
-  tabText: { fontWeight: '600', color: '#222', fontSize: 13 },
-  h: {
-    fontSize: 17,
-    fontWeight: '700',
-    marginTop: 20,
-    marginBottom: 6,
-    color: '#222',
-  },
-  note: { color: '#555', marginVertical: 6 },
-  ok: { color: '#2a7', marginVertical: 6 },
-  bad: { color: '#c33', marginVertical: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 6,
-    padding: 10,
-    marginVertical: 6,
-    color: '#222',
-  },
-  multi: { minHeight: 80, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  check: { fontSize: 22, marginRight: 10, color: '#222' },
-  small: { fontSize: 12, color: '#777' },
-  dark: { color: '#222' },
-  gap: { height: 16 },
-  buttons: { flexDirection: 'row', justifyContent: 'space-between' },
-  bold: { fontWeight: '700', color: '#222' },
-  total: { fontSize: 34, fontWeight: '700', color: '#222' },
-  lineRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
-  monthBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderColor: '#eee',
-  },
-  arrow: { fontSize: 28, color: '#2a7', paddingHorizontal: 8 },
-  editor: {
-    marginTop: 10,
-    borderTopWidth: 1,
-    borderColor: '#eee',
-    paddingTop: 8,
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginVertical: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    margin: 3,
-  },
-  chipOn: { backgroundColor: '#2a7', borderColor: '#2a7' },
-  chipTextOn: { color: '#fff' },
-  gapTop: { marginTop: 10 },
-  card: {
-    borderWidth: 1,
-    borderColor: '#e3e3e3',
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 10,
-  },
-});

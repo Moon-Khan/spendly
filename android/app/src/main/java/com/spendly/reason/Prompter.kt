@@ -80,6 +80,7 @@ object Prompter {
 
     val n = NotificationCompat.Builder(ctx, CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_spendly)
+      .setColor(0xFF059669.toInt()) // app accent
       .setContentTitle("$label, kis liye?")
       .setContentText("Speak or type the reason")
       .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -103,6 +104,7 @@ object Prompter {
     ensureChannel(ctx)
     val n = NotificationCompat.Builder(ctx, CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_spendly)
+      .setColor(0xFF059669.toInt()) // app accent
       .setContentTitle("Saved: $category")
       .setContentText("“${reason.trim()}”")
       .setOnlyAlertOnce(true)

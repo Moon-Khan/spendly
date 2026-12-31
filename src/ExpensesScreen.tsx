@@ -1,118 +1,351 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, SectionList, View } from 'react-native';
+import { CircleAlert, Copy, ReceiptText } from 'lucide-react-native';
+import { Expense, Spendly, rupees } from './shared';
 import {
   Button,
-  FlatList,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { Expense, Spendly, rupees, s } from './shared';
+  Card,
+  CategoryIcon,
+  Chip,
+  Empty,
+  Field,
+  Header,
+  IconBubble,
+  MonthSwitcher,
+  Segmented,
+  Sheet,
+  T,
+  styles,
+} from './ui/kit';
+import { space, useTheme } from './ui/theme';
 
-const STATUS_NOTE: Partial<Record<Expense['status'], string>> = {
-  own_transfer: 'Own transfer — not spending',
-  duplicate: 'Duplicate — not spending',
-  needs_review: 'Looks like a second, identical payment. Is it real?',
-};
+export type Filter = 'all' | 'unlabelled';
 
-function Editor({ e, onSaved }: { e: Expense; onSaved: () => void }) {
-  const [reason, setReason] = useState(e.reason ?? '');
+const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+
+function dayLabel(t: number) {
+  const d = startOfDay(t);
+  const today = startOfDay(Date.now());
+  if (d === today) return 'Today';
+  if (d === today - 86400000) return 'Yesterday';
+  return new Date(t).toLocaleDateString('en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+const time = (t: number) =>
+  new Date(t).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
+  const { c } = useTheme();
+  const notSpending = e.status === 'duplicate' || e.status === 'own_transfer';
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.row,
+        {
+          paddingVertical: space.md,
+          paddingHorizontal: space.lg,
+          gap: space.md,
+          opacity: pressed ? 0.7 : 1,
+        },
+      ]}
+    >
+      {e.status === 'duplicate' ? (
+        <IconBubble icon={Copy} color={c.faint} />
+      ) : (
+        <CategoryIcon name={e.reason ? e.category : null} />
+      )}
+      <View style={{ flex: 1 }}>
+        <T v="strong" numberOfLines={1}>
+          {e.payee}
+        </T>
+        {e.reason ? (
+          // ‎ keeps Urdu-script reasons from flipping the line
+          <T v="caption" muted numberOfLines={1}>
+            {`‎“${e.reason}”‎ · ${e.category}`}
+          </T>
+        ) : (
+          <T v="caption" color={c.warn}>
+            Add a reason
+          </T>
+        )}
+        {e.status === 'needs_review' && (
+          <View style={{ flexDirection: 'row', marginTop: 4 }}>
+            <Chip label="Check: identical payment" tone="warn" />
+          </View>
+        )}
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <T
+          v="strong"
+          color={notSpending ? c.faint : c.text}
+          style={notSpending && { textDecorationLine: 'line-through' }}
+        >
+          {rupees(e.mySharePaisa)}
+        </T>
+        <T v="caption" muted>
+          {notSpending ? 'Duplicate' : time(e.paidAt)}
+        </T>
+      </View>
+    </Pressable>
+  );
+}
+
+function EditSheet({
+  e,
+  onClose,
+  onChanged,
+}: {
+  e: Expense | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { c } = useTheme();
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => {
+    setReason(e?.reason ?? '');
+    setError('');
+  }, [e]);
+  if (!e) return null;
 
-  // The category always comes from the reason's keywords; no match is Other.
-  const save = () => {
-    Spendly.labelExpense(e.id, reason)
-      .then(onSaved)
-      .catch((err: Error) => setError(err.message));
+  const run = (p: Promise<unknown>) => {
+    setBusy(true);
+    p.then(() => {
+      onChanged();
+      onClose();
+    })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setBusy(false));
   };
 
   return (
-    <View style={s.editor}>
-      <TextInput
-        style={s.input}
-        placeholder="Reason, e.g. ghar ka rashan"
+    <Sheet visible onClose={onClose}>
+      <T v="caption" muted>
+        {new Date(e.paidAt).toLocaleString('en-US', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        })}{' '}
+        · {e.bank}
+      </T>
+      <T v="title" style={{ marginTop: 4 }}>
+        {rupees(e.amountPaisa)}
+      </T>
+      <T muted numberOfLines={2} style={{ marginBottom: space.lg }}>
+        to {e.payee}
+      </T>
+
+      {(e.status === 'needs_review' || e.status === 'duplicate') && (
+        <Card
+          style={{
+            backgroundColor: c.warnSoft,
+            borderColor: c.warnSoft,
+            marginBottom: space.lg,
+          }}
+        >
+          <View style={[styles.row, { gap: space.sm, marginBottom: space.md }]}>
+            <CircleAlert size={18} color={c.warn} />
+            <T v="strong" color={c.warn} style={{ flex: 1 }}>
+              {e.status === 'duplicate'
+                ? 'Marked as a duplicate, not counted'
+                : 'Another identical payment came from the same app'}
+            </T>
+          </View>
+          <View style={[styles.row, { gap: space.sm }]}>
+            <Button
+              small
+              kind="secondary"
+              title={
+                e.status === 'duplicate' ? 'Not a duplicate' : 'Both are real'
+              }
+              onPress={() => run(Spendly.resolveExpense(e.id, false))}
+            />
+            {e.status === 'needs_review' && (
+              <Button
+                small
+                kind="warn"
+                title="It's a duplicate"
+                onPress={() => run(Spendly.resolveExpense(e.id, true))}
+              />
+            )}
+          </View>
+        </Card>
+      )}
+
+      <Field
+        label="What was it for?"
+        placeholder="e.g. ghar ka rashan"
         value={reason}
         onChangeText={setReason}
+        autoFocus={!e.reason && e.status !== 'duplicate'}
+        returnKeyType="done"
+        onSubmitEditing={() => run(Spendly.labelExpense(e.id, reason))}
+        hint="The category is picked from the words. No match goes to Other."
       />
-      <Text style={s.small}>The category is picked from the reason.</Text>
-      {!!error && <Text style={s.bad}>{error}</Text>}
-      <Button title="Save" onPress={save} />
-    </View>
+      {!!error && (
+        <T color={c.danger} style={{ marginBottom: space.md }}>
+          {error}
+        </T>
+      )}
+      <Button
+        title="Save"
+        busy={busy}
+        onPress={() => run(Spendly.labelExpense(e.id, reason))}
+      />
+    </Sheet>
   );
 }
 
 export default function ExpensesScreen({
   expenses,
+  monthLabel,
+  onShift,
+  filter,
+  onFilter,
   onChanged,
 }: {
   expenses: Expense[];
+  monthLabel: string;
+  onShift: (d: number) => void;
+  filter: Filter;
+  onFilter: (f: Filter) => void;
   onChanged: () => void;
 }) {
-  const [open, setOpen] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Expense | null>(null);
+  const unlabelled = expenses.filter(e => e.status === 'needs_reason').length;
+  const sections = useMemo(() => {
+    const shown =
+      filter === 'all'
+        ? expenses
+        : expenses.filter(e => e.status === 'needs_reason');
+    const out: { title: string; total: number; data: Expense[] }[] = [];
+    for (const e of shown) {
+      const title = dayLabel(e.paidAt);
+      let sec = out[out.length - 1];
+      if (!sec || sec.title !== title)
+        out.push((sec = { title, total: 0, data: [] }));
+      sec.data.push(e);
+      if (e.status !== 'duplicate' && e.status !== 'own_transfer')
+        sec.total += e.mySharePaisa;
+    }
+    return out;
+  }, [expenses, filter]);
+
   return (
-    <FlatList
-      data={expenses}
-      keyExtractor={e => String(e.id)}
-      contentContainerStyle={s.pad}
-      keyboardShouldPersistTaps="handled"
-      ListEmptyComponent={<Text style={s.note}>No payments this month.</Text>}
-      renderItem={({ item: e }) => (
-        <View style={s.card}>
-          <Pressable onPress={() => setOpen(open === e.id ? null : e.id)}>
-            <View style={s.lineRow}>
-              <Text style={[s.bold, s.flex]}>{e.payee}</Text>
-              <Text style={s.bold}>{rupees(e.amountPaisa)}</Text>
-            </View>
-            <Text style={s.small}>
-              {new Date(e.paidAt).toLocaleString()} · {e.bank}
-            </Text>
-            {e.mySharePaisa !== e.amountPaisa && (
-              <Text style={s.small}>Your share {rupees(e.mySharePaisa)}</Text>
-            )}
-            <Text style={e.reason || e.category ? s.dark : s.bad}>
-              {e.reason || e.category
-                ? // ‎ keeps the line left-to-right when the reason is in Urdu script
-                  `‎${e.reason ? `“${e.reason}”‎ → ` : ''}${
-                    e.category ?? 'No category'
-                  }`
-                : 'No reason — tap to add'}
-            </Text>
-            {STATUS_NOTE[e.status] && (
-              <Text style={s.small}>{STATUS_NOTE[e.status]}</Text>
-            )}
-          </Pressable>
-          {(e.status === 'needs_review' || e.status === 'duplicate') && (
-            <View style={[s.buttons, s.gapTop]}>
-              <Button
-                title={
-                  e.status === 'duplicate' ? 'Not a duplicate' : 'It is real'
-                }
-                onPress={() =>
-                  Spendly.resolveExpense(e.id, false).then(onChanged)
-                }
-              />
-              {e.status === 'needs_review' && (
-                <Button
-                  title="Duplicate"
-                  color="#888"
-                  onPress={() =>
-                    Spendly.resolveExpense(e.id, true).then(onChanged)
-                  }
-                />
-              )}
-            </View>
-          )}
-          {open === e.id && (
-            <Editor
-              e={e}
-              onSaved={() => {
-                setOpen(null);
-                onChanged();
-              }}
+    <View style={{ flex: 1 }}>
+      <Header
+        title="Expenses"
+        right={<MonthSwitcher label={monthLabel} onShift={onShift} />}
+      />
+      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
+        <Segmented
+          value={filter}
+          onChange={onFilter}
+          options={[
+            { value: 'all', label: `All (${expenses.length})` },
+            { value: 'unlabelled', label: `Need a reason (${unlabelled})` },
+          ]}
+        />
+      </View>
+      <SectionList
+        sections={sections}
+        keyExtractor={e => String(e.id)}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingBottom: space.xxl }}
+        ListEmptyComponent={
+          filter === 'unlabelled' ? (
+            <Empty
+              icon={ReceiptText}
+              title="All labelled"
+              text="Every payment this month has a reason."
             />
-          )}
-        </View>
+          ) : (
+            <Empty
+              icon={ReceiptText}
+              title="No payments yet"
+              text="Payments from your chosen bank apps show up here."
+            />
+          )
+        }
+        renderSectionHeader={({ section }) => (
+          <View
+            style={[
+              styles.row,
+              {
+                paddingHorizontal: space.xl,
+                paddingTop: space.lg,
+                paddingBottom: space.xs,
+              },
+            ]}
+          >
+            <T v="label" muted style={{ flex: 1 }}>
+              {section.title}
+            </T>
+            <T v="label" muted>
+              {rupees(section.total)}
+            </T>
+          </View>
+        )}
+        renderItem={({ item, index, section }) => (
+          <SectionCard
+            first={index === 0}
+            last={index === section.data.length - 1}
+          >
+            <Row e={item} onPress={() => setEditing(item)} />
+          </SectionCard>
+        )}
+      />
+      <EditSheet
+        e={editing}
+        onClose={() => setEditing(null)}
+        onChanged={onChanged}
+      />
+    </View>
+  );
+}
+
+/** Rows of one day share a single rounded card. */
+function SectionCard({
+  first,
+  last,
+  children,
+}: {
+  first: boolean;
+  last: boolean;
+  children: React.ReactNode;
+}) {
+  const { c } = useTheme();
+  return (
+    <View
+      style={{
+        marginHorizontal: space.lg,
+        backgroundColor: c.surface,
+        borderColor: c.border,
+        borderLeftWidth: 1,
+        borderRightWidth: 1,
+        borderTopWidth: first ? 1 : 0,
+        borderBottomWidth: last ? 1 : 0,
+        borderTopLeftRadius: first ? 20 : 0,
+        borderTopRightRadius: first ? 20 : 0,
+        borderBottomLeftRadius: last ? 20 : 0,
+        borderBottomRightRadius: last ? 20 : 0,
+      }}
+    >
+      {!first && (
+        <View
+          style={{ height: 1, backgroundColor: c.border, marginLeft: 68 }}
+        />
       )}
-    />
+      {children}
+    </View>
   );
 }

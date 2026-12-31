@@ -1,6 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import { Button, FlatList, Text, TextInput, View } from 'react-native';
-import { Spendly, s, useOnResume } from './shared';
+import { FlatList, View } from 'react-native';
+import { CircleCheck, Plus } from 'lucide-react-native';
+import { Spendly, useOnResume } from './shared';
+import { Button, Card, Empty, Field, Header, Sheet, T, styles } from './ui/kit';
+import { radius, space, useTheme } from './ui/theme';
 
 type ReviewAlert = {
   id: number;
@@ -15,87 +18,149 @@ const toPaisa = (t: string) => {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
 };
 
-function AddForm({ a, onDone }: { a: ReviewAlert; onDone: () => void }) {
+function AddSheet({
+  a,
+  onClose,
+  onDone,
+}: {
+  a: ReviewAlert | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { c } = useTheme();
   const [amount, setAmount] = useState('');
   const [payee, setPayee] = useState('');
   const [error, setError] = useState('');
+  if (!a) return null;
   const add = () => {
     const paisa = toPaisa(amount);
     if (paisa === null || !payee.trim())
       return setError('Enter the amount and who was paid, as the alert shows.');
     Spendly.addFromAlert(a.id, paisa, payee)
-      .then(onDone)
+      .then(() => {
+        setAmount('');
+        setPayee('');
+        setError('');
+        onDone();
+      })
       .catch((e: Error) => setError(e.message));
   };
   return (
-    <View style={s.editor}>
-      <TextInput
-        style={s.input}
-        placeholder="Amount, e.g. 2,500"
+    <Sheet visible onClose={onClose} title="Add as expense">
+      <View
+        style={{
+          backgroundColor: c.surface2,
+          borderRadius: radius.md,
+          padding: space.md,
+          marginBottom: space.lg,
+        }}
+      >
+        <T v="caption" muted selectable>
+          {a.text}
+        </T>
+      </View>
+      <Field
+        label="Amount (Rs.)"
+        placeholder="2,500"
         keyboardType="decimal-pad"
         value={amount}
         onChangeText={setAmount}
+        autoFocus
       />
-      <TextInput
-        style={s.input}
-        placeholder="Paid to"
+      <Field
+        label="Paid to"
+        placeholder="Ali Traders"
         value={payee}
         onChangeText={setPayee}
       />
-      {!!error && <Text style={s.bad}>{error}</Text>}
-      <Button title="Save expense" onPress={add} />
-    </View>
+      {!!error && (
+        <T color={c.danger} style={{ marginBottom: space.md }}>
+          {error}
+        </T>
+      )}
+      <Button title="Save expense" icon={Plus} onPress={add} />
+    </Sheet>
   );
 }
 
 export default function ReviewScreen({ onChanged }: { onChanged: () => void }) {
+  const { c } = useTheme();
   const [alerts, setAlerts] = useState<ReviewAlert[]>([]);
-  const [open, setOpen] = useState<number | null>(null);
+  const [adding, setAdding] = useState<ReviewAlert | null>(null);
   const load = useCallback(() => {
     Spendly.getReview().then((j: string) => setAlerts(JSON.parse(j)));
   }, []);
   useOnResume(load);
   const done = () => {
-    setOpen(null);
+    setAdding(null);
     load();
     onChanged();
   };
 
   return (
-    <FlatList
-      data={alerts}
-      keyExtractor={a => String(a.id)}
-      contentContainerStyle={s.pad}
-      keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={
-        <Text style={s.note}>
-          Money alerts Spendly could not read. Add the real payments; dismiss
-          the rest.
-        </Text>
-      }
-      ListEmptyComponent={<Text style={s.ok}>Nothing to review.</Text>}
-      renderItem={({ item: a }) => (
-        <View style={s.card}>
-          <Text style={s.small}>
-            {new Date(a.receivedAt).toLocaleString()} · {a.app}
-          </Text>
-          <Text selectable style={s.dark}>
-            {a.text}
-          </Text>
-          {open === a.id ? (
-            <AddForm a={a} onDone={done} />
-          ) : (
-            <View style={[s.buttons, s.gapTop]}>
-              <Button title="Add as expense" onPress={() => setOpen(a.id)} />
+    <View style={{ flex: 1 }}>
+      <Header title="Review" subtitle="Money alerts Spendly couldn't read" />
+      <FlatList
+        data={alerts}
+        keyExtractor={a => String(a.id)}
+        contentContainerStyle={{
+          padding: space.lg,
+          paddingTop: space.sm,
+          gap: space.md,
+        }}
+        ListEmptyComponent={
+          <Empty
+            icon={CircleCheck}
+            title="All clear"
+            text="Nothing to review. Unreadable money alerts will wait here."
+          />
+        }
+        renderItem={({ item: a }) => (
+          <Card>
+            <View style={[styles.row, { marginBottom: space.sm }]}>
+              <T v="label" style={{ flex: 1 }}>
+                {a.app}
+              </T>
+              <T v="caption" muted>
+                {new Date(a.receivedAt).toLocaleString('en-US', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}
+              </T>
+            </View>
+            <View
+              style={{
+                backgroundColor: c.surface2,
+                borderRadius: radius.md,
+                padding: space.md,
+              }}
+            >
+              <T v="caption" selectable>
+                {a.text}
+              </T>
+            </View>
+            <View style={[styles.row, { gap: space.sm, marginTop: space.md }]}>
               <Button
+                small
+                title="Add as expense"
+                icon={Plus}
+                onPress={() => setAdding(a)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                small
+                kind="secondary"
                 title="Not a payment"
-                color="#888"
                 onPress={() => Spendly.dismissAlert(a.id).then(done)}
+                style={{ flex: 1 }}
               />
             </View>
-          )}
-        </View>
-      )}
-    />
+          </Card>
+        )}
+      />
+      <AddSheet a={adding} onClose={() => setAdding(null)} onDone={done} />
+    </View>
   );
 }

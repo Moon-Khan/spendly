@@ -59,6 +59,7 @@ class ReminderReceiver : BroadcastReceiver() {
       )
       val n = NotificationCompat.Builder(ctx, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_spendly)
+      .setColor(0xFF059669.toInt()) // app accent
         .setContentTitle(title)
         .setContentText("Open Spendly to add what they were for")
         .setContentIntent(open)
