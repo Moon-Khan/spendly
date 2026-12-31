@@ -32,8 +32,11 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
   fun getInstalledApps(promise: Promise) {
     val pm = ctx.packageManager
     val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val apps = pm.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+    val launchable = pm.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
       .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+    // Plus apps without an icon that have posted notifications, such as the phone's SMS service.
+    val notifiers = Store.notifiers(ctx).map { it to appLabel(it) }
+    val apps = (launchable + notifiers)
       .filter { it.first != ctx.packageName }
       .distinctBy { it.first }
       .sortedBy { it.second.lowercase() }

@@ -16,9 +16,14 @@ import com.spendly.reason.Prompter
 class AlertListenerService : NotificationListenerService() {
 
   /** Shows any "kis liye?" prompt missed while Android had stopped the service. */
-  override fun onListenerConnected() = Prompter.showDue(this)
+  override fun onListenerConnected() {
+    Prompter.showDue(this)
+    // Notifications already in the shade also tell setup which apps notify.
+    activeNotifications?.forEach { Store.recordNotifier(this, it.packageName) }
+  }
 
   override fun onNotificationPosted(sbn: StatusBarNotification) {
+    Store.recordNotifier(this, sbn.packageName)
     if (sbn.packageName !in Store.chosenPackages(this)) return
     val n = sbn.notification
     // Group summaries only repeat their children ("3 new messages").
@@ -78,6 +83,7 @@ class AlertListenerService : NotificationListenerService() {
             )
           }
         }
+        is ParseResult.Received -> result = AlertResult.RECEIVED
         ParseResult.NeedsReview -> result = AlertResult.NEEDS_REVIEW
         ParseResult.Ignored -> result = AlertResult.IGNORED
       }

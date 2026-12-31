@@ -23,6 +23,23 @@ object Store {
     return (0 until arr.length()).map { arr.getString(it) }.toSet()
   }
 
+  private const val KEY_NOTIFIERS = "notifiers"
+  private var notifiers: MutableSet<String>? = null
+
+  /**
+   * Package names (never text) of apps that have shown a notification. Setup lists them, because
+   * some SMS alerts come from a system part with no app icon (e.g. an "mms.service").
+   */
+  @Synchronized
+  fun notifiers(ctx: Context): Set<String> =
+    notifiers ?: prefs(ctx).getStringSet(KEY_NOTIFIERS, emptySet())!!.toMutableSet().also { notifiers = it }
+
+  @Synchronized
+  fun recordNotifier(ctx: Context, pkg: String) {
+    val set = notifiers(ctx) as MutableSet<String>
+    if (set.add(pkg)) prefs(ctx).edit().putStringSet(KEY_NOTIFIERS, HashSet(set)).apply()
+  }
+
   /** Seconds between saving a payment and asking "kis liye?". */
   fun promptDelaySeconds(ctx: Context): Int = settings(ctx).optInt("promptDelaySeconds", 30)
 

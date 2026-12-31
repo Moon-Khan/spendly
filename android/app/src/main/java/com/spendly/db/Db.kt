@@ -28,6 +28,8 @@ object AlertResult {
   const val SAME_REFERENCE = "same_reference"
   const val NEEDS_REVIEW = "needs_review"
   const val IGNORED = "ignored"
+  /** Money coming in: never an expense. */
+  const val RECEIVED = "received"
   /** A needs-review alert the user said is not a payment. */
   const val DISMISSED = "dismissed"
 }

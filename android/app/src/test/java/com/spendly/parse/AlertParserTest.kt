@@ -50,8 +50,61 @@ class AlertParserTest {
   }
 
   @Test
+  fun bahlReceivedSmsIsNotAnExpense() {
+    val text = "PKR 5.00 received from ALI RAZA HBL in your BAHL A/C **1234 on 30/12/2026 23:17:41 via RAAST Tx ID MBMB00000000000000001"
+    assertEquals(
+      ParseResult.Received("Bank AL Habib", 500, "ALI RAZA HBL", "MBMB00000000000000001"),
+      AlertParser.parse(text),
+    )
+  }
+
+  // HBL Mobile app notifications, "Transaction Alert: Raast Transfer". Three receiving banks.
+  @Test
+  fun hblRaastToAnotherBank() {
+    val text = "PKR 5 sent to ALI RAZA Bank AL Habib Limited from your HBL A/C *1234 on 30-Dec-2026 23:17 via RAAST Tx ID 0000000001 UAN: 000111111425"
+    assertEquals(
+      ParseResult.Payment(
+        bank = "HBL",
+        amountPaisa = 500,
+        payee = "ALI RAZA Bank AL Habib Limited",
+        reference = "0000000001",
+        paidAt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).parse("30-12-2026 23:17")!!.time,
+      ),
+      AlertParser.parse(text),
+    )
+  }
+
+  @Test
+  fun hblRaastToJazzCashPayeeWithSlashAndSpace() {
+    val text = "PKR 2 sent to ALI RAZA Mobilink Microfinance Bank Ltd/ Jazzcash from your HBL A/C *1234 on 30-Dec-2026 23:27 via RAAST Tx ID 0000000002 UAN: 000111111425"
+    val p = AlertParser.parse(text) as ParseResult.Payment
+    assertEquals(200L, p.amountPaisa)
+    assertEquals("ALI RAZA Mobilink Microfinance Bank Ltd/ Jazzcash", p.payee)
+    assertEquals("0000000002", p.reference)
+  }
+
+  @Test
+  fun hblRaastToSadaPay() {
+    val text = "PKR 4 sent to ALI RAZA SadaPay from your HBL A/C *1234 on 30-Dec-2026 23:34 via RAAST Tx ID 0000000003 UAN: 000111111425"
+    val p = AlertParser.parse(text) as ParseResult.Payment
+    assertEquals(400L, p.amountPaisa)
+    assertEquals("ALI RAZA SadaPay", p.payee)
+  }
+
+  @Test
+  fun jazzCashReceivedIsNotAnExpense() {
+    val text = "Rs 2 received from Ali Raza AC ***************000001234 in your JazzCash Mobile Account:03000000000 via Raast. TID: 000000000001"
+    assertEquals(ParseResult.Received("JazzCash", 200, "Ali Raza", "000000000001"), AlertParser.parse(text))
+  }
+
+  @Test
+  fun sadaPayReceivedWithEmojiIsNotAnExpense() {
+    assertEquals(ParseResult.Received("SadaPay", 400, "Ali Raza", null), AlertParser.parse("Ali Raza sent you PKR 4 🎉"))
+  }
+
+  @Test
   fun unknownMoneyTextNeedsReview() {
-    assertEquals(ParseResult.NeedsReview, AlertParser.parse("PKR 500.00 received in your BAHL A/C 1234 from ALI"))
+    assertEquals(ParseResult.NeedsReview, AlertParser.parse("PKR 500.00 credited to your BAHL A/C 1234 by ALI"))
   }
 
   @Test

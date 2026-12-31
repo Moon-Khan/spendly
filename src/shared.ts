@@ -17,7 +17,13 @@ export type Alert = {
   packageName: string;
   text: string;
   receivedAt: number;
-  result: 'saved' | 'same_reference' | 'needs_review' | 'ignored' | 'dismissed';
+  result:
+    | 'saved'
+    | 'same_reference'
+    | 'needs_review'
+    | 'ignored'
+    | 'dismissed'
+    | 'received';
   amountPaisa: number | null;
   payee: string | null;
   bank: string | null;
@@ -31,6 +37,7 @@ export const RESULT_LABEL: Record<Alert['result'], string> = {
   needs_review: 'Needs review — could not read',
   ignored: 'Ignored — not a payment',
   dismissed: 'Dismissed in review',
+  received: 'Money received — not an expense',
 };
 
 /** 250000 -> "Rs. 2,500", 250050 -> "Rs. 2,500.50". */
