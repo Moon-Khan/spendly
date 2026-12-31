@@ -19,8 +19,11 @@ data class Summary(
 object MonthSummary {
   const val NO_REASON = "No reason"
 
-  /** Own transfers and duplicates stay visible in the list but are not spending. */
-  private val counted = setOf(Status.NEEDS_REASON, Status.COMPLETE)
+  /**
+   * Own transfers and duplicates stay visible in the list but are not spending. Flagged
+   * (needs review) payments are probably real, so they count until the user decides.
+   */
+  private val counted = setOf(Status.NEEDS_REASON, Status.COMPLETE, Status.NEEDS_REVIEW)
 
   fun summarize(expenses: List<Expense>, categoryNames: Map<Long, String>): Summary {
     val spent = expenses.filter { it.status in counted }
