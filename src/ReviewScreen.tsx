@@ -10,6 +10,9 @@ type ReviewAlert = {
   app: string;
   text: string;
   receivedAt: number;
+  /** Set when a parser can now read the alert exactly. */
+  amountPaisa?: number;
+  payee?: string;
 };
 
 /** "2,500" or "2500.50" -> paisa; null if it is not a positive amount. */
@@ -47,7 +50,10 @@ function AddSheet({
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    const g = guess(a?.text ?? '');
+    const g =
+      a?.amountPaisa && a.payee
+        ? { amount: String(a.amountPaisa / 100), payee: a.payee }
+        : guess(a?.text ?? '');
     setAmount(g.amount);
     setPayee(g.payee);
     // Fields only when something could not be read, or the user asks.

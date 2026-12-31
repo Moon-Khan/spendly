@@ -17,6 +17,8 @@ import com.spendly.db.Expense
 import com.spendly.db.SpendlyDao
 import com.spendly.db.SpendlyDb
 import com.spendly.db.Status
+import com.spendly.parse.AlertParser
+import com.spendly.parse.ParseResult
 import com.spendly.reason.Labels
 import com.spendly.summary.Line
 import com.spendly.summary.MonthSummary
@@ -173,11 +175,23 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
   fun getReview(promise: Promise) = db(promise) { dao ->
     JSONArray().apply {
       dao.needsReview().forEach { a ->
-        put(
-          JSONObject().put("id", a.id).put("app", appLabel(a.appPackage)).put("text", a.text).put("receivedAt", a.receivedAt),
-        )
+        // Re-read with today's parsers: alerts from before a format was added can be read now.
+        val p = reparse(a.text)
+        if (p is ParseResult.Received) {
+          dao.setAlertResult(a.id, AlertResult.RECEIVED, null)
+          return@forEach
+        }
+        val o = JSONObject().put("id", a.id).put("app", appLabel(a.appPackage)).put("text", a.text).put("receivedAt", a.receivedAt)
+        if (p is ParseResult.Payment) o.put("amountPaisa", p.amountPaisa).put("payee", p.payee)
+        put(o)
       }
     }.toString()
+  }
+
+  /** Stored alerts are "title\ntext"; parsers read the text alone. */
+  private fun reparse(stored: String): ParseResult {
+    val first = AlertParser.parse(stored.substringAfter('\n'))
+    return if (first is ParseResult.Payment || first is ParseResult.Received) first else AlertParser.parse(stored)
   }
 
   @ReactMethod
