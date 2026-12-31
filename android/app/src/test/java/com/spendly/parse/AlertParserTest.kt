@@ -167,4 +167,13 @@ class AlertParserTest {
       AlertParser.parse(text),
     )
   }
+
+  @Test
+  fun jazzCashRaastSent() {
+    val text = "Dear ALI RAZA, an amount of Rs. 167 has been successfully sent to ALI RAZA of IBAN No: **1234 on 2026-12-31 at 23:37:31. TID:000000000009 via RAAST"
+    assertEquals(
+      ParseResult.Payment("JazzCash", 16700, "ALI RAZA", "000000000009", secs("2026-12-31 23:37:31", "yyyy-MM-dd HH:mm:ss")),
+      AlertParser.parse(text),
+    )
+  }
 }
