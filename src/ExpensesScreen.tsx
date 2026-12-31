@@ -65,7 +65,7 @@ function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
       ) : cash ? (
         <IconBubble icon={Banknote} color={c.muted} />
       ) : (
-        <CategoryIcon name={e.reason ? e.category : null} />
+        <CategoryIcon name={e.category} />
       )}
       <View style={{ flex: 1 }}>
         <T v="strong" numberOfLines={1}>
@@ -79,6 +79,10 @@ function Row({ e, onPress }: { e: Expense; onPress: () => void }) {
           // ‎ keeps Urdu-script reasons from flipping the line
           <T v="caption" muted numberOfLines={1}>
             {`‎“${e.reason}”‎ · ${e.category}`}
+          </T>
+        ) : e.category ? (
+          <T v="caption" muted>
+            {e.category}
           </T>
         ) : (
           <T v="caption" color={c.warn}>
@@ -118,13 +122,24 @@ function EditSheet({
 }) {
   const { c } = useTheme();
   const [reason, setReason] = useState('');
+  const [picked, setPicked] = useState<number | null>(null);
+  const [cats, setCats] = useState<{ id: number; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
+    Spendly.getCategories().then((j: string) => setCats(JSON.parse(j)));
+  }, []);
+  useEffect(() => {
     setReason(e?.reason ?? '');
+    setPicked(null);
     setError('');
   }, [e]);
   if (!e) return null;
+
+  // Untouched reason keeps the current category; a new reason picks one from its words unless a chip is tapped.
+  const reasonChanged = reason.trim() !== (e.reason ?? '');
+  const shownCat = picked ?? (reasonChanged ? null : e.categoryId);
+  const save = () => run(Spendly.labelExpense(e.id, reason, shownCat ?? -1));
 
   const run = (p: Promise<unknown>) => {
     setBusy(true);
@@ -196,19 +211,39 @@ function EditSheet({
         onChangeText={setReason}
         autoFocus={!e.reason && e.status !== 'duplicate'}
         returnKeyType="done"
-        onSubmitEditing={() => run(Spendly.labelExpense(e.id, reason))}
-        hint="The category is picked from the words. No match goes to Other."
+        onSubmitEditing={save}
       />
+      <T v="label" muted style={{ marginBottom: space.sm }}>
+        Category
+      </T>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: space.sm,
+          marginBottom: space.sm,
+        }}
+      >
+        {cats.map(k => (
+          <Chip
+            key={k.id}
+            label={k.name}
+            active={shownCat === k.id}
+            onPress={() => setPicked(k.id)}
+          />
+        ))}
+      </View>
+      <T v="caption" muted style={{ marginBottom: space.lg }}>
+        {shownCat === null
+          ? 'Picked from your words when you save. Tap one to choose it yourself.'
+          : 'Tap another to change it.'}
+      </T>
       {!!error && (
         <T color={c.danger} style={{ marginBottom: space.md }}>
           {error}
         </T>
       )}
-      <Button
-        title="Save"
-        busy={busy}
-        onPress={() => run(Spendly.labelExpense(e.id, reason))}
-      />
+      <Button title="Save" busy={busy} onPress={save} />
     </Sheet>
   );
 }

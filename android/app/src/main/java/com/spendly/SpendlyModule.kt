@@ -143,15 +143,21 @@ class SpendlyModule(private val ctx: ReactApplicationContext) : ReactContextBase
   }
 
   /** Sets an expense's reason from the app. Its category always comes from the reason (no match: Other). */
+  /** categoryId > 0 is the user's pick; otherwise the category comes from the reason's words. */
   @ReactMethod
-  fun labelExpense(id: Double, reason: String, promise: Promise) = db(promise) { dao ->
+  fun labelExpense(id: Double, reason: String, categoryId: Double, promise: Promise) = db(promise) { dao ->
     val text = reason.trim()
-    if (text.isEmpty()) {
-      dao.setLabel(id.toLong(), null, null, Status.NEEDS_REASON)
-    } else {
-      Labels.label(dao, id.toLong(), text)
+    when {
+      categoryId > 0 -> dao.setLabel(id.toLong(), text.ifEmpty { null }, categoryId.toLong(), Status.COMPLETE)
+      text.isEmpty() -> dao.setLabel(id.toLong(), null, null, Status.NEEDS_REASON)
+      else -> Labels.label(dao, id.toLong(), text)
     }
     true
+  }
+
+  @ReactMethod
+  fun getCategories(promise: Promise) = db(promise) { dao ->
+    JSONArray().apply { dao.categories().forEach { put(JSONObject().put("id", it.id).put("name", it.name)) } }.toString()
   }
 
   /** Resolves a flagged expense: "needs_review" -> real or duplicate, or "duplicate" -> real. */

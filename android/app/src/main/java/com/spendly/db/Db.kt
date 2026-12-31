@@ -142,7 +142,12 @@ interface SpendlyDao {
   @Query("SELECT * FROM expenses WHERE paidAt >= :from AND paidAt < :to ORDER BY paidAt DESC")
   fun expensesBetween(from: Long, to: Long): List<Expense>
 
-  @Query("UPDATE expenses SET reason = :reason, categoryId = :categoryId, status = :status, promptAt = NULL WHERE id = :id")
+  // A reason never clears a flag: duplicates, flagged and cash stay as they are until resolved.
+  @Query(
+    "UPDATE expenses SET reason = :reason, categoryId = :categoryId, promptAt = NULL, " +
+      "status = CASE WHEN status IN ('duplicate', 'needs_review', 'own_transfer', 'cash_withdrawal') THEN status ELSE :status END " +
+      "WHERE id = :id",
+  )
   fun setLabel(id: Long, reason: String?, categoryId: Long?, status: String)
 
   @Query("SELECT * FROM alerts WHERE result = 'needs_review' ORDER BY receivedAt DESC")
